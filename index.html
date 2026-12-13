@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="de" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BOREAS — Entwicklungs-Journal einer Polarlicht-Applikation</title>
+    <meta name="description" content="Vom verpassten Substorm am Fjord bis zum Release 1.0: Das vollständige Making-of, Physik- und Design-Journal der BOREAS Aurora Borealis Tracker App.">
+    <meta name="author" content="Lukas Lindqvist & BOREAS Engineering">
+    <meta name="keywords" content="Aurora Borealis, Nordlichter App, Devlog, Entwicklungsjournal, DSCOVR, L1 Satellit, Bz Komponente, UI Design, Skotopisches Sehen, GitHub Pages">
+    <meta name="theme-color" content="#030712">
+
+    <!-- Open Graph / Social Sharing Meta-Tags für GitHub Pages -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:title" content="BOREAS — Die Entstehung einer Polarlicht-Applikation">
+    <meta property="og:description" content="5 Kapitel über Weltraumwetter-Telemetrie vom Lagrange-Punkt L1, UI-Design für -20 °C, Rotlicht-Nachtsicht und Feldtests nördlich des Polarkreises.">
+    <meta property="og:site_name" content="BOREAS Devlog">
+
+    <!-- Eingebettetes Daten-URI SVG-Favicon (Keine 404-Fehler im main-Branch) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23040914'/%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='55%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 46 C20 20, 32 42, 54 14' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='48' cy='18' r='4' fill='%2334d399'/%3E%3C/svg%3E">
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        arctic: {
+                            950: '#030711',
+                            900: '#070e1c',
+                            800: '#0d182e',
+                            700: '#172642',
+                        },
+                        aurora: {
+                            green: '#10b981',
+                            lime: '#34d399',
+                            cyan: '#22d3ee',
+                            violet: '#a855f7'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Globale Basis-Stile & Nachtsicht-Transitionen */
+        body {
+            background-color: #030711;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* Subtile Polarlicht-Scrollleiste */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #030711;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+
+        /* Skotopischer Rotlicht-Modus für den Smartphone-Prototypen */
+        .night-vision-active {
+            --nv-bg: #050000 !important;
+            --nv-card: #120202 !important;
+            --nv-border: #450a0a !important;
+            --nv-text: #ef4444 !important;
+            --nv-muted: #991b1b !important;
+            --nv-accent: #dc2626 !important;
+        }
+        .night-vision-active .phone-surface {
+            background: #040000 !important;
+            color: #ef4444 !important;
+        }
+        .night-vision-active .nv-card {
+            background: rgba(28, 3, 3, 0.92) !important;
+            border-color: rgba(153, 27, 27, 0.55) !important;
+        }
+        .night-vision-active .nv-text-primary {
+            color: #f87171 !important;
+        }
+        .night-vision-active .nv-text-secondary {
+            color: #b91c1c !important;
+        }
+        .night-vision-active .nv-accent-bg {
+            background: #7f1d1d !important;
+            color: #fecaca !important;
+            border-color: #dc2626 !important;
+        }
+        .night-vision-active svg.nv-svg-tint {
+            filter: sepia(100%) hue-rotate(-55deg) saturate(450%) brightness(0.85);
+        }
+
+        /* Custom Range Slider */
+        input[type=range].aurora-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range].aurora-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #0f172a 0%, #10b981 55%, #a855f7 100%);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        input[type=range].aurora-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 3px solid #10b981;
+            margin-top: -8px;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+        }
+
+        /* Glas-Karten */
+        .glass-panel {
+            background: rgba(11, 20, 37, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        /* Pulsierender Live-Indikator */
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.45); opacity: 0.45; }
+        }
+        .live-dot {
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Lesefortschrittsbalken oben fixiert -->
+    <div class="fixed top-0 left-0 right-0 h-1 z-50 bg-slate-900/80">
+        <div id="readingProgress" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-purple-500 transition-all duration-100"></div>
+    </div>
+
+    <!-- Sticky Top-Navigation -->
+    <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#030711]/85 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <a href="#hero" class="flex items-center gap-3 group">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 via-cyan-500/20 to-purple-500/20 border border-emerald-400/30 flex items-center justify-center shadow-lg shadow-emerald-950/50">
+                    <svg class="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 18c4-10 9 3 18-12M17 6h4v4"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-bold tracking-wider text-white text-sm sm:text-base">BOREAS</span>
+                    <span class="hidden sm:inline-block ml-2 text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">Devlog v1.0</span>
+                </div>
+            </a>
+
+            <!-- Desktop-Links -->
+            <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300">
+                <a href="#timeline" class="hover:text-emerald-400 transition-colors">Meilensteine</a>
+                <a href="#screens" class="hover:text-emerald-400 transition-colors">Interaktive Screens</a>
+                <a href="#architecture" class="hover:text-emerald-400 transition-colors">L1-Architektur</a>
+                <a href="#journal" class="hover:text-emerald-400 transition-colors">Journal (01–05)</a>
+                <a href="#wireframe-compare" class="hover:text-emerald-400 transition-colors">UI-Evolution</a>
+            </nav>
+
+            <!-- GitHub Repository Status Badge -->
+            <div class="flex items-center gap-2">
+                <button id="copy CitationBtn" onclick="copyRepoInfo()" class="text-xs font-mono px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-2" title="Projekt-Zusammenfassung kopieren">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                    <span>Release 1.0.4</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- HERO SECTION MIT INTERAKTIVER HTML5 CANVAS POLARLICHT-SIMULATION       -->
+    <!-- ===================================================================== -->
+    <section id="hero" class="relative min-h-[88vh] flex items-center overflow-hidden border-b border-slate-800/80">
+        <!-- Live HTML5 Aurora Borealis Himmel -->
+        <canvas id="auroraCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Atmosphärische Fjord-Bergsilhouette (Inline SVG, kein externer Pfad) -->
+        <div class="absolute bottom-0 left-0 right-0 pointer-events-none select-none">
+            <svg viewBox="0 0 1440 240" class="w-full h-32 sm:h-48 lg:h-56 block" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="fjordWater" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#071526" stop-opacity="0.7"/>
+                        <stop offset="100%" stop-color="#030711" stop-opacity="1"/>
+                    </linearGradient>
+                </defs>
+                <!-- Entfernte Bergkette -->
+                <polygon points="0,190 140,120 270,165 430,85 590,155 760,95 930,150 1120,75 1290,145 1440,110 1440,240 0,240" fill="#071022" opacity="0.85"/>
+                <!-- Vordere schneebedeckte Fjordgipfel (Ersfjordbotn Silhouette) -->
+                <polygon points="0,210 95,155 210,195 365,108 505,188 670,132 835,192 1030,98 1190,178 1345,138 1440,175 1440,240 0,240" fill="#040915"/>
+                <!-- Dezente Schneegrate im Mond-/Polarlicht -->
+                <polyline points="365,108 395,140 415,134 445,160" fill="none" stroke="#34d399" stroke-opacity="0.18" stroke-width="2"/>
+                <polyline points="1030,98 1065,135 1090,128 1130,156" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="2"/>
+                <!-- Fjord-Uferlinie -->
+                <rect x="0" y="212" width="1440" height="28" fill="url(#fjordWater)"/>
+            </svg>
+        </div>
+
+        <!-- Hero Content -->
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 w-full">
+            <div class="grid lg:grid-cols-12 gap-10 items-center">
+                <div class="lg:col-span-8 space-y-6">
+                    <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-emerald-500/30 text-xs font-mono text-emerald-300">
+                        <span>69° 38' 56" N, 18° 57' 18" E</span>
+                        <span class="text-slate-600">•</span>
+                        <span>PROJEKT-TAGEBUCH: OKT 2025 – MÄRZ 2026</span>
+                    </div>
+
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">
+                        Wie wir lernten, den <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyan-300 to-purple-400">Sonnenwind</span> 45 Minuten vor der Erde zu lesen.
+                    </h1>
+
+                    <p class="text-lg sm:text-xl text-slate-300 max-w-3xl leading-relaxed">
+                        Das vollständige Entwicklungs-Journal von <strong class="text-white">BOREAS</strong> – einer mobilen Polarlicht-Applikation. Eine Dokumentation über Magnetfeld-Telemetrie am Lagrange-Punkt L1, handschuhfreundliches Interface-Design bei −22&nbsp;°C, skotopische Nachtsicht und echte Feldtests zwischen Tromsø und Abisko.
+                    </p>
+
+                    <div class="flex flex-wrap items-center gap-4 pt-2">
+                        <a href="#journal" class="px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm sm:text-base transition shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+                            <span>Journal ab Eintrag 01 lesen</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </a>
+                        <a href="#screens" class="px-6 py-3.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 text-white font-medium text-sm sm:text-base border border-slate-700 transition flex items-center gap-2">
+                            <span>Interaktive App-Screens testen</span>
+                            <span class="text-xs font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">Live</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Live Projekt-Metriken Karte im Hero -->
+                <div class="lg:col-span-4">
+                    <div class="glass-panel rounded-2xl p-6 space-y-5 shadow-2xl">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+                            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Entwicklungs-Steckbrief</span>
+                            <span class="text-xs font-mono text-emerald-400">5 Monate Bauzeit</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                <div class="text-2xl font-bold text-white font-mono">1,5 Mio. km</div>
+                                <div class="text-xs text-slate-400 mt-1">DSCOVR L1-Vorwarnstrecke</div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                <div class="text-2xl font-bold text-emerald-400 font-mono">625 nm</div>
+                                <div class="text-xs text-slate-400 mt-1">Rotlicht-UI zum Stäbchenschutz</div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                <div class="text-2xl font-bold text-cyan-300 font-mono">56 px</div>
+                                <div class="text-xs text-slate-400 mt-1">Min. Touch-Target für Fäustlinge</div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                <div class="text-2xl font-bold text-purple-300 font-mono">-24 °C</div>
+                                <div class="text-xs text-slate-400 mt-1">Kältetest Torneträsk / Abisko</div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-slate-400 leading-relaxed pt-1">
+                            Autor: <span class="text-slate-200 font-medium">Lukas Lindqvist</span> (Lead Dev &amp; Astrofotograf) &bull; Alle Diagramme, Datenmodelle &amp; Screens direkt im Browser ausführbar.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MEILENSTEIN-TIMELINE                                                   -->
+    <!-- ===================================================================== -->
+    <section id="timeline" class="py-14 border-b border-slate-800/70 bg-[#050b17]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-widest text-emerald-400">Chronologie</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white mt-1">Von der Frustration am Fjord bis Release 1.0</h2>
+                </div>
+                <p class="text-sm text-slate-400 max-w-md">Klicke auf einen Meilenstein, um direkt zum jeweiligen Kapitel im Entwicklungs-Journal zu springen.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <a href="#entry-01" class="group p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                            <span>14. OKT 2025</span>
+                            <span class="text-emerald-400">#01</span>
+                        </div>
+                        <h3 class="font-semibold text-white group-hover:text-emerald-300 transition">Die verpasste Nacht</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Warum der 3-Stunden-Kp-Index für echte Substorms unbrauchbar ist.</p>
+                    </div>
+                    <span class="text-xs font-mono text-emerald-400/80 mt-4">Ursprung & Problem →</span>
+                </a>
+
+                <a href="#entry-02" class="group p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                            <span>09. NOV 2025</span>
+                            <span class="text-cyan-400">#02</span>
+                        </div>
+                        <h3 class="font-semibold text-white group-hover:text-cyan-300 transition">L1-Datenpipeline</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">NOAA SWPC, DSCOVR-Magnetometer & dynamische Propagationszeit.</p>
+                    </div>
+                    <span class="text-xs font-mono text-cyan-400/80 mt-4">Physik & Daten →</span>
+                </a>
+
+                <a href="#entry-03" class="group p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-red-500/40 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                            <span>18. DEZ 2025</span>
+                            <span class="text-red-400">#03</span>
+                        </div>
+                        <h3 class="font-semibold text-white group-hover:text-red-300 transition">UI für −20 °C & Dunkelheit</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">OLED-True-Black, Einhand-Daumenzone und skotopisches Rotlicht.</p>
+                    </div>
+                    <span class="text-xs font-mono text-red-400/80 mt-4">UX & Ergonomie →</span>
+                </a>
+
+                <a href="#entry-04" class="group p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/40 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                            <span>24. JAN 2026</span>
+                            <span class="text-purple-400">#04</span>
+                        </div>
+                        <h3 class="font-semibold text-white group-hover:text-purple-300 transition">Mikrowetter-Fusion</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">OVATION-Oval trifft tiefe/hohe Wolken, Mondwinkel und Bortle-Skala.</p>
+                    </div>
+                    <span class="text-xs font-mono text-purple-400/80 mt-4">Algorithmus →</span>
+                </a>
+
+                <a href="#entry-05" class="group p-4 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/40 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                            <span>03. MÄRZ 2026</span>
+                            <span class="text-amber-400">#05</span>
+                        </div>
+                        <h3 class="font-semibold text-white group-hover:text-amber-300 transition">Feldtest & Release 1.0</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Offline-Tiles im Funkloch, Li-Ion-Kälteschutz und 1,8 s Push-Latenz.</p>
+                    </div>
+                    <span class="text-xs font-mono text-amber-400/80 mt-4">Expedition & Ship →</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- INTERAKTIVER PROTOTYP & APP-SCREENS SHOWCASE ("SCREENS")               -->
+    <!-- ===================================================================== -->
+    <section id="screens" class="py-20 border-b border-slate-800/80 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-12">
+                <span class="text-xs font-mono uppercase tracking-widest text-cyan-400">Interaktiver App-Showcase</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Die 4 Kern-Screens im Live-Simulator</h2>
+                <p class="text-slate-300 mt-3 leading-relaxed">
+                    Statt statischer Screenshots kannst du hier das finale Interface von <strong>BOREAS v1.0</strong> direkt ausprobieren. Verändere die Sonnenwind-Telemetrie am L1-Satelliten, wechsle zwischen Standorten von Tromsø bis Kiel oder schalte den echten <strong>625-nm-Rotlicht-Nachtsichtmodus</strong> ein.
+                </p>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-10 items-start">
+                <!-- Linke Spalte: Simulator-Kontrollpult -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="glass-panel rounded-2xl p-6 space-y-6">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+                            <div>
+                                <h3 class="font-bold text-white text-lg">Sonnenwind- &amp; UI-Simulator</h3>
+                                <p class="text-xs text-slate-400">Steuert alle 4 Smartphone-Screens in Echtzeit</p>
+                            </div>
+                            <button onclick="applyPresetSubstorm()" class="text-xs font-mono px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
+                                ⚡ G3-Sturm simulieren
+                            </button>
+                        </div>
+
+                        <!-- Standort-Wahl -->
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-2">Beobachtungs-Standort (Breitengrad &amp; Bortle)</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="locationSelector">
+                                <button onclick="setSimLocation('tromso')" data-loc="tromso" class="loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500 text-slate-950 font-semibold transition">Tromsø 69.6°N</button>
+                                <button onclick="setSimLocation('abisko')" data-loc="abisko" class="loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">Abisko 68.3°N</button>
+                                <button onclick="setSimLocation('reykjavik')" data-loc="reykjavik" class="loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">Reykjavík 64.1°N</button>
+                                <button onclick="setSimLocation('kiel')" data-loc="kiel" class="loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">Kiel 54.3°N</button>
+                            </div>
+                        </div>
+
+                        <!-- Regler 1: Kp-Index / Geomagnetische Aktivität -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-300 font-medium">Geomagnetischer Kp-Index</span>
+                                <span id="simKpLabel" class="font-mono font-bold text-emerald-400">Kp 5.3 (G1 Sturm)</span>
+                            </div>
+                            <input id="simKpRange" type="range" min="1" max="9" step="0.1" value="5.3" class="w-full aurora-slider" oninput="updateSimulator()">
+                            <div class="flex justify-between text-[11px] font-mono text-slate-500">
+                                <span>Kp 1 (Ruhig)</span>
+                                <span>Kp 5 (Sturm)</span>
+                                <span>Kp 9 (Extrem / Kiel sichtbar)</span>
+                            </div>
+                        </div>
+
+                        <!-- Regler 2: Interplanetares Magnetfeld Bz -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-300 font-medium">IMF Südliche Bz-Komponente</span>
+                                <span id="simBzLabel" class="font-mono font-bold text-cyan-300">-11.4 nT (Südlich)</span>
+                            </div>
+                            <input id="simBzRange" type="range" min="-25" max="10" step="0.5" value="-11.4" class="w-full aurora-slider" oninput="updateSimulator()">
+                            <div class="flex justify-between text-[11px] font-mono text-slate-500">
+                                <span>-25 nT (Starke Kopplung)</span>
+                                <span>0 nT</span>
+                                <span>+10 nT (Abgeblockt)</span>
+                            </div>
+                        </div>
+
+                        <!-- Regler 3: Sonnenwindgeschwindigkeit & Lokale Wolken -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between text-xs">
+                                    <span class="text-slate-400">Sonnenwind (km/s)</span>
+                                    <span id="simSpeedLabel" class="font-mono text-white">580 km/s</span>
+                                </div>
+                                <input id="simSpeedRange" type="range" min="300" max="880" step="10" value="580" class="w-full aurora-slider" oninput="updateSimulator()">
+                            </div>
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between text-xs">
+                                    <span class="text-slate-400">Lokale Bewölkung</span>
+                                    <span id="simCloudLabel" class="font-mono text-white">18 %</span>
+                                </div>
+                                <input id="simCloudRange" type="range" min="0" max="100" step="2" value="18" class="w-full aurora-slider" oninput="updateSimulator()">
+                            </div>
+                        </div>
+
+                        <!-- Rotlicht-Nachtsichtmodus Umschalter -->
+                        <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-4">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                                    <span class="font-semibold text-sm text-white">Rotlicht-Nachtsichtmodus (625 nm)</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">Schützt die Rhodopsin-Dunkeladaption der Augen im Feld (Kapitel 03).</p>
+                            </div>
+                            <button id="nightVisionToggle" onclick="toggleNightVision()" role="switch" aria-checked="false" class="relative inline-flex h-7 w-13 shrink-0 cursor-pointer rounded-full border-2 border-slate-700 bg-slate-800 transition-colors duration-200 focus:outline-none w-14 items-center px-1">
+                                <span id="nightVisionKnob" class="inline-block h-5 w-5 transform rounded-full bg-slate-300 transition duration-200 translate-x-0"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Screen-Beschreibung passend zum aktiven Tab -->
+                    <div class="glass-panel rounded-2xl p-5 space-y-2">
+                        <div class="text-xs font-mono text-emerald-400" id="activeScreenTag">AKTIVER SCREEN: 01 / 04</div>
+                        <h4 class="text-base font-bold text-white" id="activeScreenTitle">Live-Aurora-Dashboard &amp; OVATION-Polarkarte</h4>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed" id="activeScreenDesc">
+                            Kombiniert das geomagnetische Polarlicht-Oval in Echtzeit mit der lokalen Wolkenbedeckung am gewählten Standort zu einem ehrlichen „True-Visibility-Score“ statt bloßer Kp-Rohwerte.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Rechte Spalte: Smartphone Hardware-Mockup mit 4 voll interaktiven Screens -->
+                <div class="lg:col-span-7 flex flex-col items-center">
+                    <!-- Screen-Umschalter Tabs über dem Smartphone -->
+                    <div class="flex flex-wrap justify-center gap-2 mb-6">
+                        <button onclick="switchAppScreen(1)" id="tab-screen-1" class="screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 transition">
+                            1. Oval &amp; Score
+                        </button>
+                        <button onclick="switchAppScreen(2)" id="tab-screen-2" class="screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                            2. L1-Telemetrie
+                        </button>
+                        <button onclick="switchAppScreen(3)" id="tab-screen-3" class="screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                            3. Kamera &amp; Kompass
+                        </button>
+                        <button onclick="switchAppScreen(4)" id="tab-screen-4" class="screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                            4. Smart-Wecker
+                        </button>
+                    </div>
+
+                    <!-- Smartphone Gehäuse -->
+                    <div id="phoneFrame" class="w-full max-w-[385px] rounded-[46px] p-3 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-[0_25px_80px_-15px_rgba(16,185,129,0.25)] border border-slate-700/80">
+                        <div class="phone-surface rounded-[36px] bg-[#02050b] text-slate-100 overflow-hidden border border-slate-800/90 flex flex-col min-h-[700px] justify-between transition-colors duration-300">
+
+                            <!-- Smartphone Statusbar & Dynamic Island -->
+                            <div class="px-6 pt-3 pb-2 flex items-center justify-between text-[11px] font-mono nv-text-secondary text-slate-400">
+                                <span>23:42 CET</span>
+                                <div class="w-24 h-5 rounded-full bg-black border border-slate-800/80 flex items-center justify-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot"></span>
+                                    <span class="text-[9px] text-slate-400 nv-text-secondary">L1 LIVE</span>
+                                </div>
+                                <span>-18°C • 84%</span>
+                            </div>
+
+                            <!-- ================================================= -->
+                            <!-- SCREEN 1: LIVE DASHBOARD & POLARLICHT-OVAL-KARTE  -->
+                            <!-- ================================================= -->
+                            <div id="app-screen-1" class="px-5 py-2 flex-1 flex flex-col justify-between space-y-3.5">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="text-[11px] font-mono uppercase text-emerald-400 nv-text-primary flex items-center gap-1.5">
+                                            <span id="phoneLocCoords">69.65° N, 18.96° E • BORTLE 3</span>
+                                        </div>
+                                        <h3 id="phoneLocName" class="text-xl font-bold text-white nv-text-primary">Tromsø, Norwegen</h3>
+                                    </div>
+                                    <div class="nv-card px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-right">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">EINTREFFZEIT</div>
+                                        <div id="phoneLeadTimeBadge" class="text-xs font-mono font-bold text-cyan-300 nv-text-primary">in 43 Min.</div>
+                                    </div>
+                                </div>
+
+                                <!-- Interaktive SVG Polarlicht-Oval-Weltkugel von Nordpol-Perspektive -->
+                                <div class="nv-card relative rounded-2xl bg-[#050c1a] border border-slate-800/90 p-3 overflow-hidden">
+                                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 nv-text-secondary mb-1">
+                                        <span>OVATION AURORA-OVAL (NORDPOL)</span>
+                                        <span id="ovalPowerText" class="text-emerald-400 nv-text-primary">68 GW Hemisphären-Power</span>
+                                    </div>
+                                    <svg viewBox="0 0 260 175" class="w-full h-40 nv-svg-tint">
+                                        <defs>
+                                            <radialGradient id="auroraRingGrad" cx="50%" cy="48%" r="50%">
+                                                <stop offset="32%" stop-color="#10b981" stop-opacity="0"/>
+                                                <stop id="ovalStopMid" offset="62%" stop-color="#10b981" stop-opacity="0.72"/>
+                                                <stop offset="78%" stop-color="#22d3ee" stop-opacity="0.38"/>
+                                                <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+                                            </radialGradient>
+                                        </defs>
+                                        <!-- Breitengrad-Ringe (80°, 70°, 60°, 50° N) -->
+                                        <circle cx="130" cy="86" r="24" fill="none" stroke="#1e293b" stroke-dasharray="2 3" stroke-width="0.8"/>
+                                        <circle cx="130" cy="86" r="46" fill="none" stroke="#1e293b" stroke-dasharray="2 3" stroke-width="0.8"/>
+                                        <circle cx="130" cy="86" r="68" fill="none" stroke="#1e293b" stroke-dasharray="2 3" stroke-width="0.8"/>
+                                        <circle cx="130" cy="86" r="84" fill="none" stroke="#1e293b" stroke-width="0.8"/>
+
+                                        <!-- Stilisierte Landmassen Nordeuropa / Skandinavien / Island / Grönland -->
+                                        <!-- Grönland -->
+                                        <path d="M82,66 L98,55 L108,72 L95,94 L79,86 Z" fill="#0f1d35" stroke="#334155" stroke-width="0.8"/>
+                                        <!-- Island -->
+                                        <path d="M98,108 L111,105 L113,113 L99,115 Z" fill="#0f1d35" stroke="#334155" stroke-width="0.8"/>
+                                        <!-- Skandinavien & Norddeutschland -->
+                                        <path d="M135,95 L152,88 L166,98 L160,122 L147,138 L135,132 L131,112 Z" fill="#0f1d35" stroke="#334155" stroke-width="0.8"/>
+                                        <path d="M133,142 L150,141 L153,154 L130,154 Z" fill="#0f1d35" stroke="#334155" stroke-width="0.7"/>
+
+                                        <!-- Dynamisches Aurora-Oval (wird via JS skaliert) -->
+                                        <ellipse id="svgAuroraOval" cx="130" cy="90" rx="52" ry="44" fill="url(#auroraRingGrad)" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.2"/>
+
+                                        <!-- Aktiver Standort-Pin -->
+                                        <circle id="svgLocPulse" cx="144" cy="100" r="9" fill="#10b981" fill-opacity="0.28"/>
+                                        <circle id="svgLocDot" cx="144" cy="100" r="3.8" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+                                    </svg>
+                                </div>
+
+                                <!-- Sichtbarkeits-Score & Kp-Gauge -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">ECHTE SICHTUNG</div>
+                                        <div class="flex items-baseline gap-1 mt-1">
+                                            <span id="phoneVisScore" class="text-3xl font-extrabold text-emerald-400 nv-text-primary font-mono">86%</span>
+                                        </div>
+                                        <div id="phoneVisVerdict" class="text-[11px] text-emerald-300 nv-text-primary mt-1 font-medium">Zenit-Corona möglich</div>
+                                    </div>
+
+                                    <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">KP-INDEX &amp; Bz</div>
+                                        <div class="flex items-baseline gap-2 mt-1">
+                                            <span id="phoneKpValue" class="text-2xl font-bold text-white nv-text-primary font-mono">5.3</span>
+                                            <span id="phoneBzMini" class="text-xs font-mono text-cyan-300 nv-text-secondary">-11.4 nT</span>
+                                        </div>
+                                        <div id="phoneCloudMini" class="text-[11px] text-slate-400 nv-text-secondary mt-1">Wolken: 18% (Aufklarend)</div>
+                                    </div>
+                                </div>
+
+                                <!-- Handschuhfreundlicher 56px Action-Button -->
+                                <button onclick="switchAppScreen(3)" class="nv-accent-bg w-full h-14 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm tracking-wide transition flex items-center justify-center gap-2 shadow-lg">
+                                    <span>Kamera-Parameter für diese Aktivität öffnen</span>
+                                    <span>→</span>
+                                </button>
+                            </div>
+
+                            <!-- ================================================= -->
+                            <!-- SCREEN 2: SONNENWIND-TELEMETRIE & L1-FRÜHWARNUNG  -->
+                            <!-- ================================================= -->
+                            <div id="app-screen-2" class="hidden px-5 py-2 flex-1 flex flex-col justify-between space-y-3.5">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase text-cyan-400 nv-text-secondary">DSCOVR LAGRANGE-PUNKT L1 (1.5M KM)</div>
+                                    <h3 class="text-lg font-bold text-white nv-text-primary">Sonnenwind-Frühwarnung</h3>
+                                </div>
+
+                                <!-- Bz Live-Kurve SVG -->
+                                <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-xs font-semibold text-slate-200 nv-text-primary">IMF Südliche Bz (nT)</span>
+                                        <span id="s2BzBadge" class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 nv-text-primary">-11.4 nT • Rekonnexion</span>
+                                    </div>
+                                    <svg viewBox="0 0 280 90" class="w-full h-24 nv-svg-tint">
+                                        <!-- Null-Linie -->
+                                        <line x1="0" y1="35" x2="280" y2="35" stroke="#475569" stroke-dasharray="3 3" stroke-width="1"/>
+                                        <text x="4" y="31" fill="#64748b" font-size="8" font-family="monospace">0 nT Schwelle</text>
+                                        <!-- Südlicher Gefahren-/Aurorabereich -->
+                                        <rect x="0" y="35" width="280" height="55" fill="#10b981" fill-opacity="0.07"/>
+                                        <path id="s2BzPath" d="M0,32 Q45,28 85,44 T165,64 T235,70 L280,74" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round"/>
+                                    </svg>
+                                    <p class="text-[11px] text-slate-400 nv-text-secondary">Sobald Bz stark negativ (südlich) kippt, öffnet sich die Erdmagnetosphäre für das Plasma.</p>
+                                </div>
+
+                                <!-- Geschwindigkeit & Dichte Karten -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">GESCHWINDIGKEIT</div>
+                                        <div id="s2SpeedVal" class="text-xl font-bold font-mono text-white nv-text-primary mt-1">580 km/s</div>
+                                        <div class="text-[10px] text-cyan-300 nv-text-secondary mt-0.5">Koronales Loch Stream</div>
+                                    </div>
+                                    <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">PROTONENDICHTE</div>
+                                        <div id="s2DensityVal" class="text-xl font-bold font-mono text-white nv-text-primary mt-1">14.2 p/cm³</div>
+                                        <div class="text-[10px] text-emerald-300 nv-text-secondary mt-0.5">Dynamischer Druck hoch</div>
+                                    </div>
+                                </div>
+
+                                <!-- Eintreffzeit-Balken L1 -> Erde -->
+                                <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-300 nv-text-primary font-medium">Schockfront-Propagation</span>
+                                        <span id="s2EtaVal" class="font-mono text-emerald-400 nv-text-primary font-bold">Ankunft Erde: 43 Min.</span>
+                                    </div>
+                                    <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                                        <div id="s2EtaBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full" style="width: 68%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] font-mono text-slate-500 nv-text-secondary">
+                                        <span>🛰️ DSCOVR (L1)</span>
+                                        <span>🌍 Magnetopause (Ionosphäre)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ================================================= -->
+                            <!-- SCREEN 3: KAMERA-ASSISTENT & HIMMELSKOMPASS       -->
+                            <!-- ================================================= -->
+                            <div id="app-screen-3" class="hidden px-5 py-2 flex-1 flex flex-col justify-between space-y-3.5">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase text-purple-400 nv-text-secondary">ASTROFOTOGRAFIE &amp; AZIMUT</div>
+                                    <h3 class="text-lg font-bold text-white nv-text-primary">Kamera-Assistent &amp; Logbuch</h3>
+                                </div>
+
+                                <!-- Dynamische Belichtungswerte basierend auf Helligkeit/Tanzgeschwindigkeit -->
+                                <div class="grid grid-cols-3 gap-2.5">
+                                    <div class="nv-card rounded-2xl bg-slate-900 border border-slate-800 p-3 text-center">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">BELICHTUNG</div>
+                                        <div id="camShutter" class="text-lg font-bold font-mono text-emerald-400 nv-text-primary mt-1">2.5 s</div>
+                                        <div class="text-[9px] text-slate-400 nv-text-secondary">Vorhang scharf</div>
+                                    </div>
+                                    <div class="nv-card rounded-2xl bg-slate-900 border border-slate-800 p-3 text-center">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">ISO-WERT</div>
+                                        <div id="camIso" class="text-lg font-bold font-mono text-white nv-text-primary mt-1">1600</div>
+                                        <div class="text-[9px] text-slate-400 nv-text-secondary">Rauscharm</div>
+                                    </div>
+                                    <div class="nv-card rounded-2xl bg-slate-900 border border-slate-800 p-3 text-center">
+                                        <div class="text-[10px] font-mono text-slate-400 nv-text-secondary">BLENDE / WB</div>
+                                        <div class="text-lg font-bold font-mono text-cyan-300 nv-text-primary mt-1">f/1.8</div>
+                                        <div class="text-[9px] text-slate-400 nv-text-secondary">3500K Manuell</div>
+                                    </div>
+                                </div>
+
+                                <!-- Himmelskompass Azimut-Bogen -->
+                                <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 flex items-center gap-4">
+                                    <svg viewBox="0 0 100 100" class="w-20 h-20 shrink-0 nv-svg-tint">
+                                        <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" stroke-width="2"/>
+                                        <!-- Nord-Sektor Aurora-Bogen -->
+                                        <path d="M 16 32 A 40 40 0 0 1 84 32" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round"/>
+                                        <polygon points="50,12 45,26 55,26" fill="#34d399"/>
+                                        <text x="50" y="55" text-anchor="middle" fill="#f8fafc" font-size="13" font-family="monospace" font-weight="bold">NNW</text>
+                                        <text x="50" y="69" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">348° AZIMUT</text>
+                                    </svg>
+                                    <div class="space-y-1">
+                                        <div id="camMovementHint" class="text-xs font-semibold text-white nv-text-primary">Schnell tanzende Substorm-Strahlen</div>
+                                        <p class="text-[11px] text-slate-400 nv-text-secondary leading-relaxed">
+                                            Fokus manuell auf unendlich (Stern im Live-View 10× vergrößern). Keine Langzeitbelichtung über 6 s, sonst verwischen die grünen Säulen zu Nebel!
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Interaktives Sichtungs-Logbuch im Prototyp -->
+                                <div class="nv-card rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-semibold text-white nv-text-primary">Feld-Sichtungslogbuch</span>
+                                        <button onclick="addSightingLog()" class="nv-accent-bg text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition">
+                                            + Sichtung speichern
+                                        </button>
+                                    </div>
+                                    <div id="sightingLogList" class="space-y-1.5 max-h-24 overflow-y-auto text-[11px] font-mono">
+                                        <div class="flex justify-between text-slate-300 nv-text-secondary border-b border-slate-800/80 pb-1">
+                                            <span>22:55 • Ersfjordbotn</span>
+                                            <span class="text-emerald-400 nv-text-primary">Kp 5.0 • 2.5s ISO 1600</span>
+                                        </div>
+                                        <div class="flex justify-between text-slate-400 nv-text-secondary">
+                                            <span>21:18 • Kattfjordeidet</span>
+                                            <span class="text-cyan-300 nv-text-secondary">Kp 3.7 • 5.0s ISO 2500</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ================================================= -->
+                            <!-- SCREEN 4: SMART-WECKER & ALERT-KONFIGURATOR       -->
+                            <!-- ================================================= -->
+                            <div id="app-screen-4" class="hidden px-5 py-2 flex-1 flex flex-col justify-between space-y-3.5">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase text-amber-400 nv-text-secondary">UND-VERKNÜPFTE BEDINGUNGEN</div>
+                                    <h3 class="text-lg font-bold text-white nv-text-primary">Smart-Substorm-Wecker</h3>
+                                </div>
+
+                                <p class="text-xs text-slate-400 nv-text-secondary leading-relaxed">
+                                    Weckt dich um 02:30 Uhr nachts <strong class="text-slate-200 nv-text-primary">nur dann</strong>, wenn sowohl das Magnetfeld südlich kippt als auch der Himmel über dir tatsächlich wolkenfrei ist:
+                                </p>
+
+                                <!-- Konfigurierbare Trigger-Bedingungen -->
+                                <div class="space-y-2.5">
+                                    <div class="nv-card p-3 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                                        <div>
+                                            <div class="text-xs font-semibold text-white nv-text-primary">1. Südliches Bz für ≥ 15 Min.</div>
+                                            <div class="text-[11px] font-mono text-cyan-300 nv-text-secondary">Schwelle: ≤ -7.0 nT am L1-Satelliten</div>
+                                        </div>
+                                        <span id="alarmCond1" class="text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 nv-text-primary">ERFÜLLT</span>
+                                    </div>
+
+                                    <div class="nv-card p-3 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                                        <div>
+                                            <div class="text-xs font-semibold text-white nv-text-primary">2. Lokale Wolkenlücke am Standort</div>
+                                            <div class="text-[11px] font-mono text-slate-400 nv-text-secondary">Schwelle: Bewölkung &lt; 35 %</div>
+                                        </div>
+                                        <span id="alarmCond2" class="text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 nv-text-primary">ERFÜLLT</span>
+                                    </div>
+
+                                    <div class="nv-card p-3 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                                        <div>
+                                            <div class="text-xs font-semibold text-white nv-text-primary">3. Astronomische Dunkelheit</div>
+                                            <div class="text-[11px] font-mono text-slate-400 nv-text-secondary">Sonne tiefer als -12° unterm Horizont</div>
+                                        </div>
+                                        <span class="text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 nv-text-primary">AKTIV</span>
+                                    </div>
+                                </div>
+
+                                <!-- Live Alert Ergebnis-Box -->
+                                <div id="alarmResultBox" class="nv-card rounded-2xl p-3.5 bg-emerald-950/50 border border-emerald-500/40">
+                                    <div class="text-xs font-bold text-emerald-300 nv-text-primary" id="alarmStatusHeadline">🔔 WECKER LÖST AUS (ALLE 3 TRIGGER GRÜN)</div>
+                                    <div class="text-[11px] text-slate-300 nv-text-secondary mt-1" id="alarmStatusSub">
+                                        Push-Latenz 1.8 s via Critical-Alert-Channel – überschreibt „Nicht stören“.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Untere App-Tabbar (Handschuhfreundliche große Ziele) -->
+                            <div class="px-3 py-2.5 bg-[#040914] nv-card border-t border-slate-800/90 grid grid-cols-4 gap-1">
+                                <button onclick="switchAppScreen(1)" id="nav-icon-1" class="py-2 rounded-xl flex flex-col items-center gap-1 text-emerald-400 nv-text-primary bg-slate-900/80">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
+                                    <span class="text-[10px] font-medium">Oval</span>
+                                </button>
+                                <button onclick="switchAppScreen(2)" id="nav-icon-2" class="py-2 rounded-xl flex flex-col items-center gap-1 text-slate-400 nv-text-secondary">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+                                    <span class="text-[10px] font-medium">L1-Wind</span>
+                                </button>
+                                <button onclick="switchAppScreen(3)" id="nav-icon-3" class="py-2 rounded-xl flex flex-col items-center gap-1 text-slate-400 nv-text-secondary">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.2"/></svg>
+                                    <span class="text-[10px] font-medium">Kamera</span>
+                                </button>
+                                <button onclick="switchAppScreen(4)" id="nav-icon-4" class="py-2 rounded-xl flex flex-col items-center gap-1 text-slate-400 nv-text-secondary">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0"/></svg>
+                                    <span class="text-[10px] font-medium">Wecker</span>
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SYSTEMARCHITEKTUR-SCHAUBILD (SATELLIT -> WORKER -> FUSION -> APP)     -->
+    <!-- ===================================================================== -->
+    <section id="architecture" class="py-16 border-b border-slate-800/80 bg-[#050b16]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-widest text-emerald-400">Systemarchitektur</span>
+                <h2 class="text-3xl font-bold text-white mt-1">Datenfluss von 1,5 Millionen Kilometern bis aufs Sperrdisplay</h2>
+                <p class="text-slate-300 mt-2 text-sm sm:text-base">
+                    Damit ein Fotograf bei −20 °C rechtzeitig aus dem Schlafsack schlüpft, darf die App nicht selbst im Minutentakt fünf verschiedene Wissenschafts-Server abfragen (Akku-Tod!). Unsere Edge-Pipeline fusioniert Weltraum- und Troposphärenwetter serverseitig in unter 1.800 Millisekunden.
+                </p>
+            </div>
+
+            <!-- Vollständiges Inline-SVG Architektur-Schaubild (Responsive) -->
+            <div class="glass-panel rounded-2xl p-4 sm:p-8 overflow-x-auto">
+                <svg viewBox="0 0 1120 260" class="w-full min-w-[820px] h-auto">
+                    <defs>
+                        <linearGradient id="pipeLine" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#22d3ee"/>
+                            <stop offset="50%" stop-color="#10b981"/>
+                            <stop offset="100%" stop-color="#a855f7"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Verbindungslinien -->
+                    <line x1="205" y1="125" x2="265" y2="125" stroke="url(#pipeLine)" stroke-width="2.5" stroke-dasharray="5 4"/>
+                    <line x1="455" y1="125" x2="515" y2="125" stroke="url(#pipeLine)" stroke-width="2.5" stroke-dasharray="5 4"/>
+                    <line x1="715" y1="125" x2="775" y2="125" stroke="url(#pipeLine)" stroke-width="2.5" stroke-dasharray="5 4"/>
+                    <line x1="935" y1="125" x2="975" y2="125" stroke="url(#pipeLine)" stroke-width="2.5"/>
+
+                    <!-- Knoten 1: DSCOVR / ACE L1 -->
+                    <rect x="15" y="45" width="190" height="160" rx="16" fill="#091326" stroke="#22d3ee" stroke-opacity="0.5" stroke-width="1.5"/>
+                    <text x="32" y="75" fill="#22d3ee" font-family="monospace" font-size="11" font-weight="bold">01. LAGRANGE-PUNKT L1</text>
+                    <text x="32" y="98" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">DSCOVR &amp; ACE</text>
+                    <text x="32" y="122" fill="#94a3b8" font-family="sans-serif" font-size="11">Plasmasensor (Faraday-Cup)</text>
+                    <text x="32" y="140" fill="#94a3b8" font-family="sans-serif" font-size="11">&amp; Fluxgate-Magnetometer</text>
+                    <rect x="32" y="160" width="155" height="26" rx="6" fill="#0f1f3a"/>
+                    <text x="42" y="177" fill="#34d399" font-family="monospace" font-size="10">Bz, Bt, Speed, Dichte (1m)</text>
+
+                    <!-- Knoten 2: Ingest & Despiking Worker -->
+                    <rect x="265" y="45" width="190" height="160" rx="16" fill="#091326" stroke="#10b981" stroke-opacity="0.5" stroke-width="1.5"/>
+                    <text x="282" y="75" fill="#10b981" font-family="monospace" font-size="11" font-weight="bold">02. EDGE INGEST WORKER</text>
+                    <text x="282" y="98" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">NOAA SWPC Stream</text>
+                    <text x="282" y="122" fill="#94a3b8" font-family="sans-serif" font-size="11">Hampel-Filter gegen</text>
+                    <text x="282" y="140" fill="#94a3b8" font-family="sans-serif" font-size="11">Telemetrie-Glitches + Fallback</text>
+                    <rect x="282" y="160" width="155" height="26" rx="6" fill="#0f1f3a"/>
+                    <text x="292" y="177" fill="#38bdf8" font-family="monospace" font-size="10">t_arrival = D_L1 / v_sw</text>
+
+                    <!-- Knoten 3: Wetter & Astronomie-Fusion -->
+                    <rect x="515" y="45" width="200" height="160" rx="16" fill="#091326" stroke="#a855f7" stroke-opacity="0.5" stroke-width="1.5"/>
+                    <text x="532" y="75" fill="#c084fc" font-family="monospace" font-size="11" font-weight="bold">03. MIKROWETTER-FUSION</text>
+                    <text x="532" y="98" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">MET Norway + OVATION</text>
+                    <text x="532" y="122" fill="#94a3b8" font-family="sans-serif" font-size="11">Tiefe/Mittlere/Hohe Wolken,</text>
+                    <text x="532" y="140" fill="#94a3b8" font-family="sans-serif" font-size="11">Mond-Illumination &amp; Bortle</text>
+                    <rect x="532" y="160" width="166" height="26" rx="6" fill="#0f1f3a"/>
+                    <text x="542" y="177" fill="#e9d5ff" font-family="monospace" font-size="10">S2-Geohash Grid Caching</text>
+
+                    <!-- Knoten 4: Push Engine -->
+                    <rect x="775" y="45" width="160" height="160" rx="16" fill="#091326" stroke="#f59e0b" stroke-opacity="0.5" stroke-width="1.5"/>
+                    <text x="792" y="75" fill="#fbbf24" font-family="monospace" font-size="11" font-weight="bold">04. ALERT-ENGINE</text>
+                    <text x="792" y="98" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">Regel-Matcher</text>
+                    <text x="792" y="122" fill="#94a3b8" font-family="sans-serif" font-size="11">Hysterese-Schutz gegen</text>
+                    <text x="792" y="140" fill="#94a3b8" font-family="sans-serif" font-size="11">Alarm-Flut nachts</text>
+                    <rect x="792" y="160" width="126" height="26" rx="6" fill="#0f1f3a"/>
+                    <text x="802" y="177" fill="#fde68a" font-family="monospace" font-size="10">Ø 1.8 s Latenz</text>
+
+                    <!-- Knoten 5: Mobile Client -->
+                    <rect x="975" y="45" width="130" height="160" rx="16" fill="#062019" stroke="#10b981" stroke-width="1.8"/>
+                    <text x="990" y="75" fill="#34d399" font-family="monospace" font-size="11" font-weight="bold">05. CLIENT</text>
+                    <text x="990" y="98" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">BOREAS App</text>
+                    <text x="990" y="122" fill="#a7f3d0" font-family="sans-serif" font-size="11">SQLite Offline-</text>
+                    <text x="990" y="140" fill="#a7f3d0" font-family="sans-serif" font-size="11">Cache &amp; 625nm UI</text>
+                    <rect x="990" y="160" width="100" height="26" rx="6" fill="#04130f"/>
+                    <text x="998" y="177" fill="#34d399" font-family="monospace" font-size="10">18 KB Payload</text>
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- HAUPTTEIL: DAS ENTWICKLUNGS-JOURNAL (5 AUSFÜHRLICHE KAPITEL)          -->
+    <!-- ===================================================================== -->
+    <main id="journal" class="py-20">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+
+            <!-- Kapitel-Kopf & Themen-Filter -->
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-slate-800">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-widest text-emerald-400">Chronologisches Projekt-Tagebuch</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-1">Das BOREAS Entwicklungs-Journal</h2>
+                    <p class="text-slate-400 mt-2 text-sm sm:text-base">Alle fünf ausführlichen Kapitel von der ersten Feld-Skizze bis zur Veröffentlichung von Version 1.0.</p>
+                </div>
+
+                <!-- Themen-Filter Buttons -->
+                <div class="flex flex-wrap gap-2" id="journalFilters">
+                    <button onclick="filterJournal('all')" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-emerald-500 text-slate-950 font-bold transition">Alle (5)</button>
+                    <button onclick="filterJournal('physik')" data-filter="physik" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Physik &amp; Daten</button>
+                    <button onclick="filterJournal('design')" data-filter="design" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-slate-800 text-slate-300 hover:bg-slate-700 transition">UI &amp; Ergonomie</button>
+                    <button onclick="filterJournal('engineering')" data-filter="engineering" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Engineering</button>
+                    <button onclick="filterJournal('feldtest')" data-filter="feldtest" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Feldtest</button>
+                </div>
+            </div>
+
+            <div class="space-y-20 mt-14">
+
+                <!-- ========================================================= -->
+                <!-- EINTRAG 01: DIE VERPASSTE NACHT AM FJORD                  -->
+                <!-- ========================================================= -->
+                <article id="entry-01" data-categories="physik feldtest" class="journal-entry glass-panel rounded-3xl p-6 sm:p-10 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-xs font-bold">EINTRAG 01</span>
+                            <time datetime="2025-10-14" class="text-xs font-mono text-slate-400">14. Oktober 2025 • Ersfjordbotn, Kvaløya</time>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                            <span>⏱ 6 Min. Lesezeit</span>
+                            <span>•</span>
+                            <span class="text-emerald-400">#Ursprung #KpMythos</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl sm:text-3xl font-bold text-white leading-snug">
+                        Die verpasste Nacht am Fjord – Warum bestehende Kp-Index-Apps in der Praxis so oft versagen
+                    </h3>
+
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Es war 00:40 Uhr am steinigen Ufer von Ersfjordbotn, zwanzig Autominuten westlich von Tromsø. Meine Kamera stand auf dem Stativ, das 14-mm-Objektiv war in Neopren gegen den Raureif eingewickelt, und auf meinem Smartphone zeigten gleich drei populäre Polarlicht-Apps denselben beruhigend-langweiligen Wert in großen gelben Ziffern: <strong>Kp 2.0 – Geringe Aktivität</strong>. Müde und mit steif gefrorenen Zehen packte ich zusammen und fuhr zurück zur Hütte.
+                        </p>
+                        <p>
+                            Am nächsten Morgen schickte mir ein befreundeter lokaler Guide ein Foto von exakt 01:12 Uhr – aufgenommen keine vierhundert Meter von meinem Parkplatz entfernt. Eine violette und smaragdgrüne Zenit-Corona hatte zwanzig Minuten lang den gesamten Fjord taghell erleuchtet, dass sich die Bergflanken des Breitinden im ruhigen Salzwasser spiegelten. Und was hatte meine App währenddessen angezeigt? Weiterhin <em>Kp 2</em>.
+                        </p>
+                        <p>
+                            In dieser Nacht entstand die Idee zu <strong>BOREAS</strong>. Denn das Problem lag nicht an schlechten Sensoren im All, sondern an einem fundamentalen Missverständnis darüber, was der planetare <strong>Kp-Index</strong> eigentlich misst. Der 1949 von Julius Bartels eingeführte Kp-Wert ist ein <strong>dreistündiger, global gemittelter Rückblick</strong> aus dreizehn Magnetometer-Stationen mittlerer Breiten. Ein lokaler magnetosphärischer <em>Substorm</em> – also das plötzliche Aufreißen und Entladen des Magnetotails auf der Nachtseite der Erde – dauert oft nur 15 bis 35 Minuten. In einem Drei-Stunden-Durchschnitt geht ein solcher explosiver Ausbruch statistisch schlicht unter.
+                        </p>
+                    </div>
+
+                    <!-- Grafik zu Eintrag 01: 3h Kp-Balken vs. echter lokaler Substorm (nT Abweichung) -->
+                    <div class="rounded-2xl bg-[#050b16] border border-slate-800 p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-mono uppercase text-emerald-400">Messdaten-Rekonstruktion der Nacht vom 14.10.2025 (00:00 – 03:00 UTC)</span>
+                            <span class="text-xs font-mono text-slate-400">Tromsø Magnetometer (TRO) vs. Globaler 3h-Kp</span>
+                        </div>
+                        <svg viewBox="0 0 760 190" class="w-full h-auto">
+                            <!-- Hintergrund-Raster -->
+                            <line x1="50" y1="30" x2="730" y2="30" stroke="#1e293b" stroke-width="1"/>
+                            <line x1="50" y1="85" x2="730" y2="85" stroke="#1e293b" stroke-width="1"/>
+                            <line x1="50" y1="145" x2="730" y2="145" stroke="#334155" stroke-width="1.2"/>
+
+                            <!-- Flacher träger 3-Stunden Kp-Balken -->
+                            <rect x="50" y="108" width="680" height="37" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-dasharray="4 4"/>
+                            <text x="65" y="131" fill="#fde047" font-family="monospace" font-size="11">Klassische App-Anzeige: Konstanter 3-Stunden-Mittelwert „Kp 2.3“ (keine Warnung)</text>
+
+                            <!-- Echte Tromsø H-Komponente Substorm-Spitze um 01:12 -->
+                            <path d="M50,138 L150,135 L230,136 L275,128 L305,42 L332,24 L360,55 L395,118 L470,132 L590,136 L730,134" fill="none" stroke="#10b981" stroke-width="3" stroke-linejoin="round"/>
+                            <circle cx="332" cy="24" r="5" fill="#34d399"/>
+                            <text x="346" y="28" fill="#34d399" font-family="monospace" font-size="11" font-weight="bold">01:12 UTC: -480 nT Substorm-Dip (Sichtbare Zenit-Corona!)</text>
+
+                            <!-- Zeitachse -->
+                            <text x="50" y="168" fill="#64748b" font-family="monospace" font-size="10">00:00</text>
+                            <text x="275" y="168" fill="#94a3b8" font-family="monospace" font-size="10">01:00 (Abfahrt...)</text>
+                            <text x="500" y="168" fill="#64748b" font-family="monospace" font-size="10">02:00</text>
+                            <text x="700" y="168" fill="#64748b" font-family="monospace" font-size="10">03:00</text>
+                        </svg>
+                    </div>
+
+                    <div class="grid sm:grid-cols-2 gap-4 pt-2">
+                        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+                            <div class="text-xs font-mono text-red-400 uppercase mb-1">Herausforderung</div>
+                            <p class="text-sm text-slate-300">Nutzer kennen fast ausschließlich den Kp-Index aus Medienberichten, obwohl er nördlich von 66° Breite kaum mit spontanen Sichtungen korreliert und in Mitteleuropa viel zu träge anschlägt.</p>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-900/70 border border-emerald-500/20">
+                            <div class="text-xs font-mono text-emerald-400 uppercase mb-1">Architektur-Entscheidung</div>
+                            <p class="text-sm text-slate-300">Abkehr vom Kp-Index als primärem Auslöser. Stattdessen Echtzeit-Kopplung aus L1-Sonnenwinddaten (1-Minuten-Takt) und regionalen Erdmagnetometern als Frühwarnsystem.</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- ========================================================= -->
+                <!-- EINTRAG 02: DATENPIPELINE AUS 1,5 MIO. KILOMETERN         -->
+                <!-- ========================================================= -->
+                <article id="entry-02" data-categories="physik engineering" class="journal-entry glass-panel rounded-3xl p-6 sm:p-10 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono text-xs font-bold">EINTRAG 02</span>
+                            <time datetime="2025-11-09" class="text-xs font-mono text-slate-400">09. November 2025 • Backend &amp; Weltraumphysik</time>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                            <span>⏱ 8 Min. Lesezeit</span>
+                            <span>•</span>
+                            <span class="text-cyan-400">#DSCOVR #LagrangeL1 #Bz</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl sm:text-3xl font-bold text-white leading-snug">
+                        Datenpipeline aus 1,5 Millionen Kilometern Entfernung – DSCOVR, NOAA SWPC und das Rätsel der südlichen Bz-Komponente
+                    </h3>
+
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Will man Polarlichter nicht erst melden, wenn sie bereits verblassen, muss man den Sonnenwind abfangen, bevor er auf die Erdmagnetosphäre trifft. Genau dafür kreist der Satellit <strong>DSCOVR</strong> (Deep Space Climate Observatory, unterstützt vom älteren Backup-Satelliten <strong>ACE</strong>) am sogenannten <strong>Lagrange-Punkt L1</strong> – ziemlich genau 1,5 Millionen Kilometer stromaufwärts zwischen Erde und Sonne, dort wo sich die Gravitationskräfte beider Himmelskörper und die Zentrifugalkraft aufheben.
+                        </p>
+                        <p>
+                            Über die JSON-Streams des <em>NOAA Space Weather Prediction Center (SWPC)</em> erhalten wir im Minutentakt zwei entscheidende Datensätze: die Plasma-Parameter aus dem Faraday-Cup (Geschwindigkeit <code>v</code> in km/s, Protonendichte <code>n</code> in p/cm³) sowie den Vektor des Interplanetaren Magnetfelds (IMF) im GSM-Koordinatensystem (Geocentric Solar Magnetospheric): Gesamtstärke <code>Bt</code> und die Nord-Süd-Achse <code>Bz</code>.
+                        </p>
+                        <p>
+                            Der wichtigste Aha-Moment beim Bau unseres Vorhersage-Kerns war die physikalische Rolle von <strong>Bz</strong>: Das Erdmagnetfeld zeigt an der sonnenzugewandten Tagseite (Magnetopause) nach Norden. Trifft nun ein dichter Sonnenwind mit <em>nördlichem</em> Magnetfeld (+Bz) auf die Erde, prallen beide Felder wie zwei gleichpolige Stabmagnete voneinander ab – selbst bei 700 km/s bleibt der Himmel oft dunkel. Kippt <code>Bz</code> jedoch stark ins <strong>Negative (südlich, z. B. −10 nT oder −20 nT)</strong>, kommt es zur <em>magnetischen Rekonnexion</em>: Die Feldlinien verschmelzen, Sonnenwind-Energie strömt in den Magnetotail und beschleunigt Elektronen entlang der Feldlinien in die obere Erdatmosphäre (100 bis 300 km Höhe), wo sie Sauerstoffatome zum charakteristischen grünen 557,7-nm-Leuchten anregen.
+                        </p>
+                    </div>
+
+                    <!-- Code-Block: Newell-Kopplungsfunktion & Dynamische L1-Propagationszeit -->
+                    <div class="rounded-2xl bg-[#040811] border border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
+                            <span>src/telemetry/l1Propagation.ts — Eintreffzeit &amp; Magnetopause-Kopplung</span>
+                            <span class="text-cyan-400">TypeScript / Edge Worker</span>
+                        </div>
+                        <pre class="p-4 sm:p-5 text-xs sm:text-sm font-mono text-slate-200 overflow-x-auto leading-relaxed"><code>/**
+ * Berechnet die dynamische Vorwarnzeit vom DSCOVR-Satelliten (L1) bis zur Ionosphäre
+ * sowie den magnetischen Energieeintrag nach der Newell-Kopplungsfunktion.
+ */
+export function evaluateSolarWindPacket(sample: L1Sample) {
+  const L1_DISTANCE_KM = sample.dscovrDistanceKm ?? 1_495_000;
+  const MAGNETOPAUSE_STANDOFF_KM = 63_710; // ~10 Erdradien vor der Oberfläche
+  const IONOSPHERE_RESPONSE_SEC = 420;     // ~7 Min. Konvektionszeit in die Polkappe
+
+  // 1. Eintreffzeit hängt massiv von der Sonnenwindgeschwindigkeit ab:
+  // Bei 350 km/s ~75 Min. Vorwarnung | Bei 800 km/s CME-Schock nur ~37 Min.!
+  const travelSeconds =
+    (L1_DISTANCE_KM - MAGNETOPAUSE_STANDOFF_KM) / Math.max(sample.speedKmS, 250);
+  const arrivalEtaMinutes = Math.round((travelSeconds + IONOSPHERE_RESPONSE_SEC) / 60);
+
+  // 2. Pitch-Winkel des Interplanetaren Magnetfelds (theta_c) in der Y-Z-Ebene
+  const thetaC = Math.atan2(sample.byNt, sample.bzNt);
+
+  // 3. Newell Coupling Function: dPhi_MP / dt
+  const btPerp = Math.hypot(sample.byNt, sample.bzNt);
+  const couplingFlux =
+    Math.pow(sample.speedKmS, 4 / 3) *
+    Math.pow(btPerp, 2 / 3) *
+    Math.pow(Math.abs(Math.sin(thetaC / 2)), 8 / 3);
+
+  return { arrivalEtaMinutes, couplingFlux, isSouthward: sample.bzNt &lt; -3.5 };
+}</code></pre>
+                    </div>
+
+                    <div class="space-y-3 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            <strong>Die Tücke in der Realität:</strong> Während starker Sonnenstürme produziert der Faraday-Cup auf DSCOVR regelmäßig <code>null</code>-Aussetzer oder unphysikalische Spikes (z. B. Sprünge von 520 km/s auf −99999 oder 1.900 km/s für eine einzelne Minute), wenn der Satellit seine Empfangsantenne wechselt. Wir mussten einen gleitenden <strong>Hampel-Ausreißerfilter</strong> (Median Absolute Deviation über ein 7-Minuten-Fenster) vorschalten und einen automatischen Hot-Failover auf den ACE-Satelliten-Stream bauen, damit um 3 Uhr morgens kein Fehlalarm wegen eines kaputten Datenpakets ausgelöst wird.
+                        </p>
+                    </div>
+                </article>
+
+                <!-- ========================================================= -->
+                <!-- EINTRAG 03: DESIGN FÜR -20 °C UND DUNKELADAPTIERTE AUGEN  -->
+                <!-- ========================================================= -->
+                <article id="entry-03" data-categories="design feldtest" class="journal-entry glass-panel rounded-3xl p-6 sm:p-10 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 border border-red-500/30 font-mono text-xs font-bold">EINTRAG 03</span>
+                            <time datetime="2025-12-18" class="text-xs font-mono text-slate-400">18. Dezember 2025 • UX-Design &amp; Sinnesphysiologie</time>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                            <span>⏱ 7 Min. Lesezeit</span>
+                            <span>•</span>
+                            <span class="text-red-400">#SkotopischesSehen #625nm #GloveUI</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl sm:text-3xl font-bold text-white leading-snug">
+                        Design für −20 °C und dunkeladaptierte Augen – Handschuh-Ergonomie und warum ein normaler „Dark Mode“ die Nachtsicht zerstört
+                    </h3>
+
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Die meisten mobilen Apps werden in einem 21 °C warmen Büro an einem kalibrierten Monitor entworfen. Polarlicht-Apps hingegen werden auf einem vereisten Parkplatz am Polarkreis genutzt – mit dicken Merinowoll-Unterhandschuhen, steifen Fingern und Augen, die sich zwanzig Minuten lang mühsam an die absolute Dunkelheit gewöhnt haben. Als ich unseren ersten Prototypen im Dezember nachts im Schwarzwald testete, merkte ich sofort zwei kapitale Designfehler.
+                        </p>
+                        <p>
+                            <strong>Erstens: Die Biochemie des Auges (Skotopisches Sehen).</strong> Schwache Polarlichtbögen liegen oft knapp an der Wahrnehmungsschwelle. Damit unsere Netzhaut sie farbig oder überhaupt strukturiert erkennt, bauen die Stäbchenzellen das Sehpigment <strong>Rhodopsin</strong> (Sehpurpur) auf. Vollständige Dunkeladaption dauert rund 25 bis 30 Minuten. Schaut man nur für drei Sekunden auf ein normales Smartphone – selbst im üblichen anthrazitgrauen „Dark Mode“ mit weißen Schriften und blauen oder türkisen UI-Akzenten (Wellenlänge 450–510 nm) –, zerfällt das Rhodopsin schlagartig durch Photobleaching. Danach ist man am Nachthimmel für eine Viertelstunde praktisch blind für feine Aurora-Strukturen.
+                        </p>
+                        <p>
+                            Die Lösung in BOREAS: Ein hardwarenaher <strong>625-nm-Rotlicht-Nachtsichtmodus</strong> auf echtem <code>#000000</code>-OLED-Schwarz (abgeschaltete Subpixel!). Oberhalb von etwa 620 Nanometern Wellenlänge sinkt die Absorptionskurve der Stäbchen gegen null, während die L-Zapfen für scharfes Lesen von Zahlen und Kartenlinien voll empfindlich bleiben.
+                        </p>
+                    </div>
+
+                    <!-- Spektraldiagramm: Stäbchen-Empfindlichkeit (Rhodopsin) vs. BOREAS 625nm UI -->
+                    <div class="rounded-2xl bg-[#050811] border border-slate-800 p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-mono uppercase text-red-400">Spektrale Empfindlichkeit der menschlichen Netzhaut</span>
+                            <span class="text-xs font-mono text-slate-400">Warum Blau/Grün im Display blendet und &gt;620 nm schützt</span>
+                        </div>
+                        <svg viewBox="0 0 760 185" class="w-full h-auto">
+                            <!-- Achsen -->
+                            <line x1="55" y1="150" x2="720" y2="150" stroke="#334155" stroke-width="1.2"/>
+                            <line x1="55" y1="20" x2="55" y2="150" stroke="#334155" stroke-width="1.2"/>
+
+                            <!-- Rhodopsin / Stäbchen-Kurve (Peak bei 498 nm) -->
+                            <path d="M70,148 C140,140 210,24 295,24 C380,24 460,132 545,148 L700,149" fill="#22d3ee" fill-opacity="0.12" stroke="#22d3ee" stroke-width="2.5"/>
+                            <text x="200" y="45" fill="#22d3ee" font-family="monospace" font-size="11" font-weight="bold">Stäbchen / Rhodopsin (Peak 498 nm)</text>
+
+                            <!-- BOREAS 625nm Rotlicht-Zone -->
+                            <rect x="550" y="22" width="145" height="128" fill="#ef4444" fill-opacity="0.14" stroke="#ef4444" stroke-dasharray="4 3"/>
+                            <path d="M560,149 C590,145 605,52 625,52 C645,52 660,145 690,149" fill="#ef4444" fill-opacity="0.3" stroke="#ef4444" stroke-width="2.5"/>
+                            <text x="560" y="40" fill="#f87171" font-family="monospace" font-size="11" font-weight="bold">BOREAS Nachtmodus (625 nm)</text>
+                            <text x="560" y="138" fill="#fca5a5" font-family="monospace" font-size="9">0% Rhodopsin-Zerfall</text>
+
+                            <!-- Wellenlängen Skala -->
+                            <text x="70" y="168" fill="#64748b" font-family="monospace" font-size="10">400 nm (Violett)</text>
+                            <text x="270" y="168" fill="#38bdf8" font-family="monospace" font-size="10">500 nm (Cyan)</text>
+                            <text x="415" y="168" fill="#34d399" font-family="monospace" font-size="10">557.7 nm (Aurora-Grün)</text>
+                            <text x="595" y="168" fill="#f87171" font-family="monospace" font-size="10">625–660 nm (Tiefrot)</text>
+                        </svg>
+                    </div>
+
+                    <div class="space-y-3 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            <strong>Zweitens: Die Daumenzone für leitfähige Winterhandschuhe.</strong> Kapazitive Handschuhkuppen haben einen Streuradius von fast anderthalb Zentimetern. Wir haben sämtliche Burger-Menüs am oberen Displayrand sowie Zwei-Finger-Pinch-Gesten gestrichen. Alle primären Interaktionen liegen in der unteren 40-%-Daumenzone, besitzen mindestens <strong>56 × 56 dp Touch-Fläche</strong> mit 12 dp Sicherheitsabstand und geben ein knackiges haptisches Feedback, das man selbst durch gefütterte Handschuhe spürt.
+                        </p>
+                    </div>
+                </article>
+
+                <!-- ========================================================= -->
+                <!-- EINTRAG 04: LOKALE MIKROWETTER-LOGIK                      -->
+                <!-- ========================================================= -->
+                <article id="entry-04" data-categories="physik engineering" class="journal-entry glass-panel rounded-3xl p-6 sm:p-10 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30 font-mono text-xs font-bold">EINTRAG 04</span>
+                            <time datetime="2026-01-24" class="text-xs font-mono text-slate-400">24. Januar 2026 • Algorithmik &amp; Meteorologie</time>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                            <span>⏱ 7 Min. Lesezeit</span>
+                            <span>•</span>
+                            <span class="text-purple-400">#OVATION #WolkenSchichten #Bortle</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl sm:text-3xl font-bold text-white leading-snug">
+                        Lokale Mikrowetter-Logik – Warum 80 % Gesamtbewölkung manchmal beste Sicht bedeutet und wie der „True-Visibility-Score“ rechnet
+                    </h3>
+
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Der beste geomagnetische G3-Sonnensturm nützt nichts, wenn man unter einer geschlossenen Stratus-Wolkendecke steht. Doch als wir im Januar begannen, einfache Wetter-APIs („Bewölkung in Prozent“) mit dem <strong>OVATION-Prime-Aurora-Oval</strong> zu multiplizieren, erlebten wir eine Überraschung: Unser Algorithmus stufte glasklare Polarlichtnächte in Schwedisch-Lappland fälschlicherweise als „0 % Sichtchance“ ein.
+                        </p>
+                        <p>
+                            Der Grund liegt im vertikalen Aufbau der Troposphäre: Standard-Wetterdienste geben oft nur den Maximalwert der Gesamtbewölkung (<code>cloud_area_fraction</code>) aus. Besteht diese zu 85 % aus dünnen, hohen <strong>Cirrus-Eiswolken in 8.000 Metern Höhe</strong>, scheinen helle Polarlichter problemlos durch sie hindurch – auf Fotos erzeugen solche Eisschleier sogar einen dramatischen Halo-Glow! Besteht die Decke hingegen aus 85 % tiefem, feuchtem Küsten-Stratus auf 600 Metern Höhe, sieht man absolut nichts außer dem reflektierten orangen Straßenlicht der nächsten Ortschaft.
+                        </p>
+                        <p>
+                            Wir haben unseren Sichtbarkeits-Algorithmus daher auf das hochaufgelöste skandinavische AROME-Arctic-Modell (via MET Norway) und ICON-D2/EU für Mitteleuropa umgestellt und gewichten die drei Wolkenschichten getrennt, kombiniert mit Mondbeleuchtung, Sonnenhöhe und Lichtverschmutzung nach der <strong>Bortle-Skala (Klasse 1 bis 9)</strong>:
+                        </p>
+                    </div>
+
+                    <!-- Formel- & Gewichtungs-Übersicht -->
+                    <div class="grid md:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl bg-[#050b16] border border-slate-800 space-y-1.5">
+                            <div class="text-xs font-mono text-emerald-400">1. Wolkendurchlässigkeit T_cloud</div>
+                            <div class="font-mono text-sm text-white">1 − (0.95·C_low + 0.65·C_mid + 0.20·C_high)</div>
+                            <p class="text-xs text-slate-400 leading-relaxed pt-1">Tiefe Wolken blockieren fast komplett (0.95), während hohe Cirrus-Schleier nur mit Faktor 0.20 dämpfen.</p>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-[#050b16] border border-slate-800 space-y-1.5">
+                            <div class="text-xs font-mono text-cyan-400">2. Himmelskontrast C_sky</div>
+                            <div class="font-mono text-sm text-white">f(Sonnenhöhe &lt; −12°, Mond, Bortle)</div>
+                            <p class="text-xs text-slate-400 leading-relaxed pt-1">Vollmond schluckt schwache Kp-2-Bögen in Kiel (Bortle 6), beleuchtet bei Kp 5 in Abisko (Bortle 2) aber ideal den Vordergrund.</p>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-[#050b16] border border-slate-800 space-y-1.5">
+                            <div class="text-xs font-mono text-purple-400">3. Horizont-Blickwinkel</div>
+                            <div class="font-mono text-sm text-white">+4,5° Äquatorwärts-Reichweite</div>
+                            <p class="text-xs text-slate-400 leading-relaxed pt-1">Da Polarlichter in 110–250 km Höhe leuchten, sind sie am Nordhorizont noch aus über 500 km Entfernung sichtbar!</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-purple-950/20 border border-purple-500/30 text-sm text-slate-200 leading-relaxed">
+                        <strong class="text-purple-300">Praxis-Durchbruch: „Mikroklima-Fluchtrouten“.</strong> An der Küste vor Tromsø stauen sich oft Schneewolken, während 45 Kilometer landeinwärts hinter der Gebirgsscheide Richtung finnischer Grenze (Skibotn) oder im Regenschatten von Abisko („Blue Hole of Abisko“) sternenklarer Himmel herrscht. BOREAS scannt nun im 75-km-Radius automatisch vier Ausweichkorridore und zeigt dem Nutzer: <em>„An deinem Standort 92 % tiefe Wolken – aber 38 Min. Fahrt Richtung Südost nur 12 % Bewölkung.“</em>
+                    </div>
+                </article>
+
+                <!-- ========================================================= -->
+                <!-- EINTRAG 05: FELDTEST IN TROMSØ & ABISKO BIS RELEASE 1.0   -->
+                <!-- ========================================================= -->
+                <article id="entry-05" data-categories="engineering feldtest" class="journal-entry glass-panel rounded-3xl p-6 sm:p-10 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-xs font-bold">EINTRAG 05</span>
+                            <time datetime="2026-03-03" class="text-xs font-mono text-slate-400">03. März 2026 • Torneträsk / Abisko &amp; Release v1.0</time>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+                            <span>⏱ 8 Min. Lesezeit</span>
+                            <span>•</span>
+                            <span class="text-amber-400">#Feldtest #OfflineFirst #Release1.0</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl sm:text-3xl font-bold text-white leading-snug">
+                        Härtetest bei −24 °C am zugefrorenen Torneträsk – Funklöcher, einfrierende Lithium-Ionen-Akkus und der Weg zu Release 1.0
+                    </h3>
+
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Ende Februar 2026 packten wir drei Testgeräte (iOS und Android mit unterschiedlichen OLED-Panels und älteren Akkus) in den Rucksack und verbrachten elf Nächte auf der Route von Kvaløya über Senja bis an den zugefrorenen See <strong>Torneträsk bei Abisko</strong> in Nordschweden. Die Realität nördlich des 68. Breitengrads fand innerhalb von 48 Stunden jede Schwachstelle, die kein Unit-Test zu Hause je aufgedeckt hätte.
+                        </p>
+                        <p>
+                            <strong>1. Das Funkloch-Paradoxon der besten Fotospots:</strong> Überall dort, wo die Lichtverschmutzung auf Bortle 1–2 fällt – etwa in engen Gebirgstälern auf Senja oder entlang der E10 Richtung Riksgränsen –, bricht die Mobilfunkverbindung regelmäßig auf wackeliges EDGE (2G) oder kompletten Empfangsverlust zurück. Unser Release-Candidate v0.9 zeigte beim Öffnen im Funkloch sekundenlang einen Lade-Spinner, statt die bereits geladene Vorhersage anzuzeigen.
+                        </p>
+                        <p>
+                            Wir bauten das Daten-Layer noch vor Ort im Hostelzimmer in Abisko auf striktes <strong>Offline-First mit lokalem SQLite-Ringpuffer</strong> um: Sobald Empfang besteht, lädt BOREAS ein hochkomprimiertes <strong>18-Kilobyte-Binärpaket</strong> herunter, das die 24-Stunden-Wolkenschichten der gesamten Region, die berechnete Sonnenwind-Trajektorie, Mondwinkel und Offline-Vektorkacheln der Küstenlinien enthält. Selbst nach zwei Stunden ohne Netz arbeitet der Kompass, die Belichtungsberechnung und die Ankunfts-Prognose verzögerungsfrei weiter.
+                        </p>
+                        <p>
+                            <strong>2. Thermischer Akku-Kollaps bei −24 °C:</strong> Bei strengem Frost steigt der Innenwiderstand von Lithium-Ionen-Zellen drastisch an. Löst die App in diesem Moment eine schwere 60-fps-WebGL-Partikelanimation auf der Karte aus, bricht die Zellspannung kurzzeitig unter die Abschaltschwelle ein – ein Testtelefon mit 34 % Restakku ging mitten im Substorm schlicht aus. Wir führten daraufhin den automatischen <strong>Arctic Low-Power Renderer</strong> ein: Fällt die Batterietemperatur unter +5 °C oder der Ladestand unter 40 %, drosselt BOREAS die Karten-Wiederholrate auf sparsame 15 fps, pausiert Hintergrund-Shader und hält den CPU-Wake-Cycle unter 1,2 % pro Stunde.
+                        </p>
+                    </div>
+
+                    <!-- Telemetrie-Ergebnisbox aus dem Feldtest -->
+                    <div class="grid sm:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center">
+                            <div class="text-2xl font-extrabold font-mono text-emerald-400">1,8 Sek.</div>
+                            <div class="text-xs text-slate-400 mt-1">Mittlere Push-Alert-Latenz ab Bz-Drop bei NOAA</div>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center">
+                            <div class="text-2xl font-extrabold font-mono text-cyan-300">18,4 KB</div>
+                            <div class="text-xs text-slate-400 mt-1">Offline-Sync-Paketgröße (funktioniert selbst bei 1 Balken)</div>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center">
+                            <div class="text-2xl font-extrabold font-mono text-amber-300">3,1 % / Std.</div>
+                            <div class="text-xs text-slate-400 mt-1">Akkuverbrauch im aktiven 625-nm-Rotlichtbetrieb bei −20 °C</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 text-slate-300 leading-relaxed text-base">
+                        <p>
+                            Am <strong>28. Februar um 01:48 Uhr</strong> schlug schließlich die Stunde der Wahrheit: Wir lagen nach fünf Stunden Kälte erschöpft in der Hütte nahe Abisko Östra, als der Smart-Wecker anschlug – <code>Bz: −16.8 nT</code>, <code>Sonnenwind: 640 km/s</code>, <code>Tiefe Bewölkung: 4 %</code>, berechnete Ankunft in 38 Minuten. Als wir dreißig Minuten später mit den Schneeschuhen auf dem Eis des Torneträsk standen, riss der Himmel von Ost nach West in scharfen, violett gesäumten Vorhängen auf. Am 3. März 2026 ging <strong>BOREAS 1.0</strong> offiziell live.
+                        </p>
+                    </div>
+                </article>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VORHER / NACHHER: WIREFRAME v0.1 ZU FINALER OLED-UI v1.0              -->
+    <!-- ===================================================================== -->
+    <section id="wireframe-compare" class="py-20 border-t border-slate-800/80 bg-[#050b16]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-widest text-purple-400">Visuelle UI-Evolution</span>
+                <h2 class="text-3xl font-bold text-white mt-1">Vorher / Nachher: Vom überladenen Oktober-Wireframe zur finalen Feld-UI</h2>
+                <p class="text-slate-300 mt-2 text-sm sm:text-base">
+                    Bewege den Schieberegler über dem Screen-Vergleich, um zu sehen, wie wir aus unserem ersten, hellen Entwickler-Wireframe (links) alle blendenden Flächen, winzigen Buttons und irreführenden Kp-Durchschnittswerte eliminiert haben (rechts: BOREAS v1.0).
+                </p>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-10 items-center">
+                <!-- Interaktiver Before/After Slider Container -->
+                <div class="lg:col-span-7">
+                    <div class="glass-panel rounded-3xl p-4 sm:p-6 space-y-4">
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-slate-400">← WIREFRAME v0.1 (OKT 2025)</span>
+                            <span class="text-emerald-400">FINAL RELEASE v1.0 (MÄRZ 2026) →</span>
+                        </div>
+
+                        <!-- Vergleichsbühne (SVG-basiert, kein externes Bild) -->
+                        <div class="relative w-full aspect-[16/11] rounded-2xl overflow-hidden border border-slate-700 select-none bg-[#030711]">
+                            <!-- HINTERGRUND (RECHTS / FINAL v1.0 OLED UI) -->
+                            <div class="absolute inset-0 bg-[#02050c] p-5 sm:p-7 flex flex-col justify-between">
+                                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                                    <div>
+                                        <div class="text-[10px] font-mono text-emerald-400">FINAL UI v1.0 • TRUE OLED BLACK</div>
+                                        <div class="text-base sm:text-lg font-bold text-white">Tromsø • 88 % Echte Sicht</div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono text-xs">L1 Ankunft: 39m</span>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3 my-auto py-3">
+                                    <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30">
+                                        <div class="text-[10px] font-mono text-slate-400">SÜDLICHE Bz (LIVE)</div>
+                                        <div class="text-xl sm:text-2xl font-bold font-mono text-emerald-400 mt-1">-14.2 nT</div>
+                                        <div class="text-[11px] text-slate-300 mt-1">Starke Rekonnexion</div>
+                                    </div>
+                                    <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800">
+                                        <div class="text-[10px] font-mono text-slate-400">TIEFE WOLKEN</div>
+                                        <div class="text-xl sm:text-2xl font-bold font-mono text-cyan-300 mt-1">8 %</div>
+                                        <div class="text-[11px] text-slate-300 mt-1">Hoher Cirrus ignoriert</div>
+                                    </div>
+                                </div>
+
+                                <div class="h-12 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center shadow-lg">
+                                    56dp Handschuh-Button in unterer Daumenzone
+                                </div>
+                            </div>
+
+                            <!-- VORDERGRUND GECLIPPT (LINKS / FRÜHES WIREFRAME v0.1) -->
+                            <div id="wireframeOverlay" class="absolute inset-0 bg-slate-100 text-slate-800 p-5 sm:p-7 flex flex-col justify-between border-r-2 border-emerald-400" style="clip-path: inset(0 50% 0 0);">
+                                <div class="flex justify-between items-center border-b-2 border-dashed border-slate-300 pb-3">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-5 h-5 border border-slate-500 flex items-center justify-center text-[10px]">☰</div>
+                                        <div>
+                                            <div class="text-[10px] font-mono text-slate-500">WIREFRAME v0.1 • BLENDENDES WEISS</div>
+                                            <div class="text-base sm:text-lg font-bold text-slate-900">Aurora Forecast</div>
+                                        </div>
+                                    </div>
+                                    <span class="px-2 py-0.5 border border-slate-400 text-[10px] font-mono">Winziges Menü oben</span>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3 my-auto py-3">
+                                    <div class="p-3.5 border-2 border-dashed border-slate-400 bg-white">
+                                        <div class="text-[10px] font-mono text-slate-500">3-STUNDEN KP-INDEX</div>
+                                        <div class="text-xl sm:text-2xl font-bold font-mono text-slate-900 mt-1">Kp 3.0</div>
+                                        <div class="text-[11px] text-red-600 mt-1">Zu träge für Substorms</div>
+                                    </div>
+                                    <div class="p-3.5 border-2 border-dashed border-slate-400 bg-white">
+                                        <div class="text-[10px] font-mono text-slate-500">GESAMTWOLKEN</div>
+                                        <div class="text-xl sm:text-2xl font-bold font-mono text-slate-900 mt-1">78 %</div>
+                                        <div class="text-[11px] text-red-600 mt-1">Cirrus-Fehlalarm!</div>
+                                    </div>
+                                </div>
+
+                                <div class="flex gap-2">
+                                    <div class="h-7 px-2 border border-slate-500 bg-slate-200 text-[10px] flex items-center">28px Button (zu klein)</div>
+                                    <div class="h-7 px-2 border border-slate-500 bg-slate-200 text-[10px] flex items-center">Details</div>
+                                    <div class="h-7 px-2 border border-slate-500 bg-slate-200 text-[10px] flex items-center">Refresh</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vergleichs-Regler -->
+                        <div class="pt-1">
+                            <label for="compareRange" class="sr-only">Vorher-Nachher-Vergleich verschieben</label>
+                            <input id="compareRange" type="range" min="0" max="100" value="50" class="w-full aurora-slider" oninput="updateWireframeComparison(this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wichtigste Learnings Liste rechts -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+                        <div class="text-xs font-mono text-emerald-400">LEARNING 01 • LICHTEMISSION</div>
+                        <h4 class="font-bold text-white">94 % weniger abgestrahlte Lumen</h4>
+                        <p class="text-sm text-slate-400 leading-relaxed">Durch reines OLED-Schwarz und den Verzicht auf helle Karten-Kacheln strahlt das Display im Feld unter 2 Nit ab – und im 625-nm-Rotmodus bleibt die Nachtsicht zu 100 % intakt.</p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+                        <div class="text-xs font-mono text-cyan-400">LEARNING 02 • INFORMATIONS-HIERARCHIE</div>
+                        <h4 class="font-bold text-white">Handlungsanweisung statt Rohdaten-Wüste</h4>
+                        <p class="text-sm text-slate-400 leading-relaxed">Einsteiger sehen auf einen Blick den ehrlichen Sichtbarkeits-Score &amp; die Eintreffzeit; Profis wechseln mit einem Daumentipp in die rohen nT-Magnetometer-Kurven.</p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+                        <div class="text-xs font-mono text-purple-400">LEARNING 03 • FEHLERTOLERANZ BEI KÄLTE</div>
+                        <h4 class="font-bold text-white">Kein Burger-Menü oben links</h4>
+                        <p class="text-sm text-slate-400 leading-relaxed">Jede Funktion von BOREAS lässt sich einhändig mit dem rechten oder linken Daumen bedienen, während die andere Hand das vereiste Kamerastativ festhält.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- FOOTER (GITHUB PAGES READY)                                           -->
+    <!-- ===================================================================== -->
+    <footer class="border-t border-slate-800/90 bg-[#02050c] py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <span class="font-bold text-white tracking-wider">BOREAS — ENTWICKLUNGS-JOURNAL</span>
+                </div>
+                <p class="text-xs text-slate-400 max-w-xl">
+                    Veröffentlicht als eigenständige, abhängigkeitsfreie <code class="text-slate-300">index.html</code> für GitHub Pages. Alle Weltraumwetter-Formeln basieren auf offenen Datenmodellen von NOAA SWPC, DSCOVR L1 und MET Norway.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+                <a href="#hero" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">↑ Nach oben</a>
+                <button onclick="copyRepoInfo()" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">Journal-Link / Info kopieren</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Dezente Toast-Benachrichtigung (Kein alert()!) -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 px-4 py-3 rounded-2xl bg-slate-900/95 border border-emerald-500/40 text-emerald-300 text-xs font-mono shadow-2xl">
+        Info in die Zwischenablage kopiert.
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- GESAMTE LOGIK: AURORA-CANVAS, APP-SIMULATOR, FILTER & NAVIGATION      -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. ANIMIERTER AURORA-BOREALIS-HIMMEL IM HERO (HTML5 CANVAS)
+        // ---------------------------------------------------------------------
+        (function initAuroraCanvas() {
+            const canvas = document.getElementById('auroraCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let width = 0;
+            let height = 0;
+            let stars = [];
+            let time = 0;
+
+            function resizeCanvas() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                width = canvas.width = Math.max(rect.width, window.innerWidth);
+                height = canvas.height = Math.max(rect.height, 560);
+                generateStars();
+            }
+
+            function generateStars() {
+                const count = Math.min(160, Math.floor((width * height) / 7500));
+                stars = [];
+                for (let i = 0; i < count; i++) {
+                    stars.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height * 0.78,
+                        r: Math.random() * 1.35 + 0.3,
+                        alpha: Math.random() * 0.7 + 0.2,
+                        twinkleSpeed: Math.random() * 0.02 + 0.005
+                    });
+                }
+            }
+
+            function drawAuroraRibbon(yBase, amplitude, speed, colorStart, colorMid, colorEnd) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                const step = 18;
+                for (let x = 0; x < width; x += step) {
+                    const nx = x / width;
+                    const wave1 = Math.sin(nx * 4.5 + time * speed) * amplitude;
+                    const wave2 = Math.cos(nx * 8.2 - time * speed * 0.7) * (amplitude * 0.45);
+                    const y = yBase + wave1 + wave2;
+                    const curtainHeight = 130 + Math.sin(nx * 11 + time * 1.3) * 55;
+
+                    const grad = ctx.createLinearGradient(x, y - curtainHeight, x, y + 35);
+                    grad.addColorStop(0, colorEnd);
+                    grad.addColorStop(0.45, colorMid);
+                    grad.addColorStop(0.82, colorStart);
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x, y - curtainHeight, step + 2, curtainHeight + 35);
+                }
+                ctx.restore();
+            }
+
+            function renderFrame() {
+                time += 0.012;
+
+                // Arktischer Nachthimmel-Verlauf
+                const sky = ctx.createLinearGradient(0, 0, 0, height);
+                sky.addColorStop(0, '#02050e');
+                sky.addColorStop(0.55, '#051024');
+                sky.addColorStop(1, '#040914');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, width, height);
+
+                // Funkelnde Sterne
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    const flicker = 0.65 + 0.35 * Math.sin(time * 3 + i);
+                    ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha * flicker})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Zwei sich überlagernde Polarlicht-Vorhänge (557.7 nm Grün & Stickstoff-Violett)
+                drawAuroraRibbon(
+                    height * 0.48,
+                    38,
+                    0.85,
+                    'rgba(16, 185, 129, 0.22)',
+                    'rgba(34, 211, 238, 0.09)',
+                    'rgba(168, 85, 247, 0.0)'
+                );
+                drawAuroraRibbon(
+                    height * 0.40,
+                    28,
+                    1.25,
+                    'rgba(52, 211, 153, 0.18)',
+                    'rgba(168, 85, 247, 0.08)',
+                    'rgba(168, 85, 247, 0.0)'
+                );
+
+                requestAnimationFrame(renderFrame);
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            renderFrame();
+        })();
+
+        // ---------------------------------------------------------------------
+        // 2. INTERAKTIVER SMARTPHONE-PROTOTYP & SONNENWIND-SIMULATOR
+        // ---------------------------------------------------------------------
+        const LOCATIONS = {
+            tromso: {
+                name: 'Tromsø, Norwegen',
+                coords: '69.65° N, 18.96° E • BORTLE 3',
+                minKpNeeded: 1.8,
+                svgX: 146,
+                svgY: 98
+            },
+            abisko: {
+                name: 'Abisko, Schweden',
+                coords: '68.35° N, 18.83° E • BORTLE 2',
+                minKpNeeded: 2.1,
+                svgX: 145,
+                svgY: 103
+            },
+            reykjavik: {
+                name: 'Reykjavík, Island',
+                coords: '64.14° N, 21.94° W • BORTLE 5',
+                minKpNeeded: 2.7,
+                svgX: 105,
+                svgY: 110
+            },
+            kiel: {
+                name: 'Kiel, Deutschland',
+                coords: '54.32° N, 10.13° E • BORTLE 6',
+                minKpNeeded: 6.2,
+                svgX: 139,
+                svgY: 146
+            }
+        };
+
+        const SCREEN_META = {
+            1: {
+                tag: 'AKTIVER SCREEN: 01 / 04',
+                title: 'Live-Aurora-Dashboard & OVATION-Polarkarte',
+                desc: 'Kombiniert das geomagnetische Polarlicht-Oval in Echtzeit mit der lokalen Wolkenbedeckung am gewählten Standort zu einem ehrlichen „True-Visibility-Score“ statt bloßer Kp-Rohwerte.'
+            },
+            2: {
+                tag: 'AKTIVER SCREEN: 02 / 04',
+                title: 'Sonnenwind-Telemetrie & L1-Frühwarnung',
+                desc: 'Zeigt den Magnetfeldvektor Bz und die Plasmageschwindigkeit 1,5 Mio. Kilometer vor der Erde am DSCOVR-Satelliten – inklusive dynamisch berechneter Eintreffzeit in Minuten.'
+            },
+            3: {
+                tag: 'AKTIVER SCREEN: 03 / 04',
+                title: 'Kamera-Assistent, Azimut-Kompass & Feld-Logbuch',
+                desc: 'Berechnet optimale Belichtungszeit und ISO passend zur aktuellen Tanzgeschwindigkeit der Aurora, damit schnelle Vorhänge nicht zu strukturlosem Nebel verwischen.'
+            },
+            4: {
+                tag: 'AKTIVER SCREEN: 04 / 04',
+                title: 'UND-verknüpfter Smart-Substorm-Wecker',
+                desc: 'Verhindert Fehlalarme um 3 Uhr morgens: Der Alarm feuert nur, wenn gleichzeitig Bz südlich kippt, der Himmel vor Ort aufklart und astronomische Dunkelheit herrscht.'
+            }
+        };
+
+        let currentLocKey = 'tromso';
+        let currentScreen = 1;
+        let isNightVision = false;
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-3');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        function switchAppScreen(num) {
+            currentScreen = num;
+            for (let i = 1; i <= 4; i++) {
+                const panel = document.getElementById(`app-screen-${i}`);
+                const topBtn = document.getElementById(`tab-screen-${i}`);
+                const navBtn = document.getElementById(`nav-icon-${i}`);
+
+                if (i === num) {
+                    panel.classList.remove('hidden');
+                    topBtn.className = 'screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 transition';
+                    navBtn.className = 'py-2 rounded-xl flex flex-col items-center gap-1 text-emerald-400 nv-text-primary bg-slate-900/80';
+                } else {
+                    panel.classList.add('hidden');
+                    topBtn.className = 'screen-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                    navBtn.className = 'py-2 rounded-xl flex flex-col items-center gap-1 text-slate-400 nv-text-secondary';
+                }
+            }
+
+            const meta = SCREEN_META[num];
+            document.getElementById('activeScreenTag').textContent = meta.tag;
+            document.getElementById('activeScreenTitle').textContent = meta.title;
+            document.getElementById('activeScreenDesc').textContent = meta.desc;
+        }
+
+        function setSimLocation(locKey) {
+            currentLocKey = locKey;
+            document.querySelectorAll('.loc-btn').forEach(btn => {
+                if (btn.dataset.loc === locKey) {
+                    btn.className = 'loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500 text-slate-950 font-semibold transition';
+                } else {
+                    btn.className = 'loc-btn px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition';
+                }
+            });
+            updateSimulator();
+        }
+
+        function toggleNightVision() {
+            isNightVision = !isNightVision;
+            const frame = document.getElementById('phoneFrame');
+            const toggleBtn = document.getElementById('nightVisionToggle');
+            const knob = document.getElementById('nightVisionKnob');
+
+            toggleBtn.setAttribute('aria-checked', String(isNightVision));
+            if (isNightVision) {
+                frame.classList.add('night-vision-active');
+                toggleBtn.classList.remove('bg-slate-800', 'border-slate-700');
+                toggleBtn.classList.add('bg-red-900', 'border-red-500');
+                knob.classList.remove('translate-x-0', 'bg-slate-300');
+                knob.classList.add('translate-x-6', 'bg-red-400');
+                showToast('625-nm-Rotlichtmodus aktiviert (Stäbchen-Adaption geschützt)');
+            } else {
+                frame.classList.remove('night-vision-active');
+                toggleBtn.classList.add('bg-slate-800', 'border-slate-700');
+                toggleBtn.classList.remove('bg-red-900', 'border-red-500');
+                knob.classList.add('translate-x-0', 'bg-slate-300');
+                knob.classList.remove('translate-x-6', 'bg-red-400');
+            }
+        }
+
+        function applyPresetSubstorm() {
+            document.getElementById('simKpRange').value = 7.4;
+            document.getElementById('simBzRange').value = -18.5;
+            document.getElementById('simSpeedRange').value = 710;
+            document.getElementById('simCloudRange').value = 10;
+            updateSimulator();
+            showToast('G3-Sturm geladen: Selbst in Kiel am Horizont sichtbar!');
+        }
+
+        function updateSimulator() {
+            const kp = parseFloat(document.getElementById('simKpRange').value);
+            const bz = parseFloat(document.getElementById('simBzRange').value);
+            const speed = parseInt(document.getElementById('simSpeedRange').value, 10);
+            const clouds = parseInt(document.getElementById('simCloudRange').value, 10);
+            const loc = LOCATIONS[currentLocKey];
+
+            // Kontrollpult-Labels aktualisieren
+            let stormScale = 'Ruhig';
+            if (kp >= 8) stormScale = 'G4 Schwerer Sturm';
+            else if (kp >= 7) stormScale = 'G3 Starker Sturm';
+            else if (kp >= 6) stormScale = 'G2 Moderater Sturm';
+            else if (kp >= 5) stormScale = 'G1 Sturm';
+            else if (kp >= 3.5) stormScale = 'Aktiv (Substorms)';
+
+            document.getElementById('simKpLabel').textContent = `Kp ${kp.toFixed(1)} (${stormScale})`;
+            document.getElementById('simBzLabel').textContent = `${bz > 0 ? '+' : ''}${bz.toFixed(1)} nT (${bz < 0 ? 'Südlich' : 'Nördlich'})`;
+            document.getElementById('simSpeedLabel').textContent = `${speed} km/s`;
+            document.getElementById('simCloudLabel').textContent = `${clouds} %`;
+
+            // Eintreffzeit L1 -> Erde berechnen (analog Kapitel 02 Formel)
+            const travelMin = Math.round(((1495000 - 63710) / speed + 420) / 60);
+
+            // Magnetische Kopplung + Standort-Breitengrad + Wolken zu Sichtbarkeits-Score fusionieren
+            const kpMargin = kp - loc.minKpNeeded;
+            let geomagProb = 1 / (1 + Math.exp(-1.45 * kpMargin)); // Sigmoid je nach Breitengrad
+            const bzBoost = bz < 0 ? Math.min(0.25, Math.abs(bz) * 0.012) : -0.22;
+            const cloudFactor = Math.max(0, 1 - (clouds / 100) * 0.92);
+            const rawScore = Math.max(0, Math.min(0.99, (geomagProb + bzBoost) * cloudFactor));
+            const scorePercent = Math.round(rawScore * 100);
+
+            // Screen 1 Updates
+            document.getElementById('phoneLocName').textContent = loc.name;
+            document.getElementById('phoneLocCoords').textContent = loc.coords;
+            document.getElementById('phoneLeadTimeBadge').textContent = `in ${travelMin} Min.`;
+            document.getElementById('phoneVisScore').textContent = `${scorePercent}%`;
+            document.getElementById('phoneKpValue').textContent = kp.toFixed(1);
+            document.getElementById('phoneBzMini').textContent = `${bz > 0 ? '+' : ''}${bz.toFixed(1)} nT`;
+            document.getElementById('phoneCloudMini').textContent = `Wolken: ${clouds}%`;
+
+            let verdict = 'Kaum Chancen vor Ort';
+            if (clouds > 75) verdict = 'Durch Wolkendecke blockiert';
+            else if (scorePercent >= 80) verdict = 'Zenit-Corona wahrscheinlich!';
+            else if (scorePercent >= 55) verdict = 'Deutlicher Bogen sichtbar';
+            else if (scorePercent >= 28) verdict = 'Fotografisch am Nordhorizont';
+            document.getElementById('phoneVisVerdict').textContent = verdict;
+
+            // SVG Aurora-Oval dynamisch ausdehnen
+            const oval = document.getElementById('svgAuroraOval');
+            const rx = 34 + kp * 5.2;
+            const ry = 28 + kp * 4.6;
+            oval.setAttribute('rx', rx.toFixed(1));
+            oval.setAttribute('ry', ry.toFixed(1));
+
+            const gwPower = Math.round(12 + Math.pow(kp, 2.15) * 2.1 + (bz < 0 ? Math.abs(bz) * 2.4 : 0));
+            document.getElementById('ovalPowerText').textContent = `${gwPower} GW Hemisphären-Power`;
+
+            // Standort-Pin auf Polarkarte setzen
+            document.getElementById('svgLocDot').setAttribute('cx', loc.svgX);
+            document.getElementById('svgLocDot').setAttribute('cy', loc.svgY);
+            document.getElementById('svgLocPulse').setAttribute('cx', loc.svgX);
+            document.getElementById('svgLocPulse').setAttribute('cy', loc.svgY);
+
+            // Screen 2 Updates (L1 Telemetrie)
+            document.getElementById('s2BzBadge').textContent =
+                `${bz > 0 ? '+' : ''}${bz.toFixed(1)} nT • ${bz <= -5 ? 'Starke Rekonnexion' : (bz < 0 ? 'Leicht südlich' : 'Magnetopause zu')}`;
+            const endY = Math.max(12, Math.min(84, 35 - bz * 2.0));
+            const midY = Math.max(14, Math.min(82, 35 - bz * 1.35));
+            document.getElementById('s2BzPath').setAttribute('d', `M0,33 Q55,30 105,${midY.toFixed(0)} T205,${endY.toFixed(0)} L280,${endY.toFixed(0)}`);
+            document.getElementById('s2SpeedVal').textContent = `${speed} km/s`;
+            const density = (4.5 + Math.abs(bz) * 0.65 + (kp * 0.8)).toFixed(1);
+            document.getElementById('s2DensityVal').textContent = `${density} p/cm³`;
+            document.getElementById('s2EtaVal').textContent = `Ankunft Erde: ${travelMin} Min.`;
+            const etaProgress = Math.min(94, Math.max(25, Math.round((speed - 250) / 7)));
+            document.getElementById('s2EtaBar').style.width = `${etaProgress}%`;
+
+            // Screen 3 Updates (Kamera-Empfehlung je nach Helligkeit & Geschwindigkeit)
+            let shutter = '8.0 s';
+            let iso = '3200';
+            let hint = 'Schwacher Horizontbogen – längere Belichtung nötig';
+            if (kp >= 6.5 || bz <= -14) {
+                shutter = '1.3 s';
+                iso = '1250';
+                hint = 'Sehr schnelle Corona-Strahlen! Kurz belichten für scharfe Vorhänge';
+            } else if (kp >= 4.5) {
+                shutter = '2.5 s';
+                iso = '1600';
+                hint = 'Tanzende grüne Bänder – ideale Balance aus Struktur & Rauschen';
+            } else if (kp >= 3.0) {
+                shutter = '4.5 s';
+                iso = '2500';
+                hint = 'Ruhiger grüner Bogen im Norden – 4 bis 5 Sekunden optimal';
+            }
+            document.getElementById('camShutter').textContent = shutter;
+            document.getElementById('camIso').textContent = iso;
+            document.getElementById('camMovementHint').textContent = hint;
+
+            // Screen 4 Updates (Smart-Wecker UND-Logik)
+            const cond1Ok = bz <= -7.0;
+            const cond2Ok = clouds < 35;
+            const c1El = document.getElementById('alarmCond1');
+            const c2El = document.getElementById('alarmCond2');
+
+            c1El.textContent = cond1Ok ? 'ERFÜLLT' : 'WARTET';
+            c1El.className = cond1Ok
+                ? 'text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 nv-text-primary'
+                : 'text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-slate-400 nv-text-secondary';
+
+            c2El.textContent = cond2Ok ? 'ERFÜLLT' : 'ZU BEWÖLKT';
+            c2El.className = cond2Ok
+                ? 'text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 nv-text-primary'
+                : 'text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-slate-400 nv-text-secondary';
+
+            const alarmHeadline = document.getElementById('alarmStatusHeadline');
+            const alarmSub = document.getElementById('alarmStatusSub');
+            if (cond1Ok && cond2Ok) {
+                alarmHeadline.textContent = '🔔 WECKER LÖST AUS (ALLE 3 TRIGGER GRÜN)';
+                alarmSub.textContent = `Weckruf ${travelMin} Min. vor Eintreffen des Plasmas bei nur ${clouds}% Wolken.`;
+            } else {
+                alarmHeadline.textContent = '😴 SCHLAFMODUS BLEIBT AKTIV (KEIN FEHLALARM)';
+                alarmSub.textContent = !cond2Ok
+                    ? `Trotz Aktivität blockiert (${clouds}% Wolken) – du wirst nicht umsonst geweckt.`
+                    : `Magnetfeld Bz (${bz.toFixed(1)} nT) noch oberhalb der -7.0 nT Schwelle.`;
+            }
+        }
+
+        function addSightingLog() {
+            const kp = parseFloat(document.getElementById('simKpRange').value).toFixed(1);
+            const shutter = document.getElementById('camShutter').textContent;
+            const iso = document.getElementById('camIso').textContent;
+            const locName = LOCATIONS[currentLocKey].name.split(',')[0];
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+
+            const list = document.getElementById('sightingLogList');
+            const row = document.createElement('div');
+            row.className = 'flex justify-between text-emerald-300 nv-text-primary border-b border-slate-800/80 pb-1';
+            row.innerHTML = `<span>${hh}:${mm} • ${locName}</span><span>Kp ${kp} • ${shutter} ISO ${iso}</span>`;
+            list.prepend(row);
+            showToast(`Sichtung in ${locName} ins Offline-Logbuch eingetragen`);
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. JOURNAL-FILTER, VORHER/NACHHER-SLIDER & LESEFORTSCHRITT
+        // ---------------------------------------------------------------------
+        function filterJournal(category) {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === category) {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-emerald-500 text-slate-950 font-bold transition';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-mono bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                }
+            });
+
+            document.querySelectorAll('.journal-entry').forEach(entry => {
+                const cats = entry.dataset.categories || '';
+                if (category === 'all' || cats.includes(category)) {
+                    entry.classList.remove('hidden');
+                } else {
+                    entry.classList.add('hidden');
+                }
+            });
+        }
+
+        function updateWireframeComparison(percent) {
+            const overlay = document.getElementById('wireframeOverlay');
+            if (overlay) {
+                const rightInset = 100 - Number(percent);
+                overlay.style.clipPath = `inset(0 ${rightInset}% 0 0)`;
+            }
+        }
+
+        function copyRepoInfo() {
+            const text = 'BOREAS Aurora Borealis Tracker — Entwicklungs-Journal & Live-Prototyp (Standalone GitHub Pages index.html)';
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Projekt-Referenz in die Zwischenablage kopiert!');
+            } catch (err) {
+                showToast('Bereit für GitHub Pages (main-Branch index.html)');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Lesefortschrittsbalken beim Scrollen aktualisieren
+        window.addEventListener('scroll', () => {
+            const doc = document.documentElement;
+            const scrollTop = doc.scrollTop || document.body.scrollTop;
+            const scrollHeight = doc.scrollHeight - doc.clientHeight;
+            const progress = scrollHeight > 0 ? Math.min(100, (scrollTop / scrollHeight) * 100) : 0;
+            const bar = document.getElementById('readingProgress');
+            if (bar) bar.style.width = `${progress}%`;
+        }, { passive: true });
+
+        // Initialisierung beim Laden
+        window.addEventListener('DOMContentLoaded', () => {
+            updateSimulator();
+        });
+    </script>
+</body>
+</html>
